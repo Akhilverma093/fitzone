@@ -5,6 +5,7 @@ import DashboardLayout from './layouts/DashboardLayout';
 import AdminLayout from './layouts/AdminLayout';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RoleRoute from './components/common/RoleRoute';
+import ScrollToTop from './components/common/ScrollToTop';
 import Container from './components/common/Container';
 import SectionHeading from './components/common/SectionHeading';
 import Button from './components/ui/Button';
@@ -54,7 +55,9 @@ function NotFoundPage() {
 
 export default function App() {
   return (
-    <Routes>
+    <>
+      <ScrollToTop />
+      <Routes>
       {/* Public Website Routes */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<HomePage />} />
@@ -95,6 +98,7 @@ export default function App() {
           <Route path="payments" element={<AdminPaymentsPage />} />
         </Route>
       </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }
