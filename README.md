@@ -59,18 +59,36 @@ FITZONE3/
 
 ## Setup Instructions
 
-> **Note:** Detailed installation and run commands will be completed as `client/` and `server/` packages are initialized in subsequent phases.
+### 1. Clone the repository
+```bash
+git clone <repository-url>
+cd fitzone3
+```
 
-1. **Clone the repository**
+### 2. Frontend Setup (`client/`)
+1. Navigate to the frontend directory:
    ```bash
-   git clone <repository-url>
-   cd fitzone3
+   cd client
+   ```
+2. Create a local environment file from the template:
+   ```bash
+   cp .env.example .env
+   ```
+   Update `VITE_API_URL` (default: `http://localhost:5000/api`) and `VITE_RAZORPAY_KEY_ID` as needed.
+3. Install dependencies:
+   ```bash
+   npm install
+   ```
+4. Start the Vite development server:
+   ```bash
+   npm run dev
+   ```
+   The frontend runs at `http://localhost:5173`.
+5. Build for production:
+   ```bash
+   npm run build
    ```
 
-2. **Configure environment variables**
-   - Copy `server/.env.example` to `server/.env` and fill in your MongoDB Atlas URI, JWT secret, client URL, and Razorpay keys.
-   - Copy `client/.env.example` to `client/.env` and configure `VITE_API_URL` and `VITE_RAZORPAY_KEY_ID`.
-
-3. **Install dependencies & start development servers** *(available after Phase 2 & Phase 4 setup)*
-   - Backend setup (`server/`): `npm install` -> `npm run dev`
-   - Frontend setup (`client/`): `npm install` -> `npm run dev`
+### 3. Backend Setup (`server/`) *(coming in Phases 4–5)*
+- Copy `server/.env.example` to `server/.env` and configure `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and Razorpay credentials.
+- Backend installation and run scripts will be added in Phases 4 and 5.
