@@ -1,0 +1,295 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trainers — FitZone</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'neon-lime': '#B6FF00',
+        'primary': '#B6FF00',
+        'on-primary': '#080808',
+        'primary-container': '#243600',
+        'on-primary-container': '#D6FF8B',
+        'surface': '#080808',
+        'surface-secondary': '#151515',
+        'surface-card': '#1B1B1B',
+        'surface-elevated': '#242424',
+        'on-surface': '#FFFFFF',
+        'on-surface-muted': '#A0A0A0',
+        'outline': '#2C2C2C',
+        'outline-strong': '#474646',
+        'success': '#B6FF00',
+        'on-success': '#080808',
+        'warning': '#FACC15',
+        'on-warning': '#080808',
+        'error': '#FF5449',
+        'on-error': '#080808',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'section-lg': '96px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Bebas Neue"', 'sans-serif'],
+        'headline': ['"Bebas Neue"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '72px', letterSpacing: '1.5px', fontWeight: '400' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '1px', fontWeight: '400' }],
+        'display-lg': ['56px', { lineHeight: '58px', letterSpacing: '1.2px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '0.8px', fontWeight: '400' }],
+        'headline-lg': ['40px', { lineHeight: '44px', letterSpacing: '1px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'headline-md': ['30px', { lineHeight: '34px', letterSpacing: '0.8px', fontWeight: '400' }],
+        'headline-sm': ['24px', { lineHeight: '28px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Navbar -->
+    <header class="sticky top-0 z-50 bg-surface/95 border-b border-outline">
+      <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-6">
+        <a href="../home/Home.html" class="flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">bolt</span>
+          </span>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm uppercase tracking-wider text-on-surface">FIT<span class="text-primary">ZONE</span></span>
+        </a>
+
+        <nav aria-label="Primary Navigation" class="hidden lg:flex items-center gap-8">
+          <a href="../home/Home.html" class="font-label text-label-lg text-on-surface-muted hover:text-primary transition-colors duration-state-change">Home</a>
+          <a href="../about/About.html" class="font-label text-label-lg text-on-surface-muted hover:text-primary transition-colors duration-state-change">About</a>
+          <a href="../services/Services.html" class="font-label text-label-lg text-on-surface-muted hover:text-primary transition-colors duration-state-change">Services</a>
+          <a href="../trainers/Trainers.html" class="font-label text-label-lg text-primary transition-colors duration-state-change">Trainers</a>
+          <a href="../membership/Membership.html" class="font-label text-label-lg text-on-surface-muted hover:text-primary transition-colors duration-state-change">Membership</a>
+          <a href="../contact/Contact.html" class="font-label text-label-lg text-on-surface-muted hover:text-primary transition-colors duration-state-change">Contact</a>
+        </nav>
+
+        <div class="hidden md:flex items-center gap-3">
+          <a href="../login/Login.html" data-component-id="button-tertiary" data-component-type="button" data-component-variant="tertiary" class="inline-flex items-center justify-center px-4 py-2.5 rounded bg-transparent text-on-surface font-label text-label-lg hover:text-primary hover:bg-surface-card transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Login</span>
+          </a>
+          <a href="../signup/Signup.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center px-5 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg uppercase tracking-wide shadow-[0_0_20px_rgba(182,255,0,0.22)] hover:brightness-110 transition-transform transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Join Now</span>
+          </a>
+        </div>
+
+        <button id="mobile-menu-btn" type="button" aria-label="Toggle Menu" class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded bg-surface-card border border-outline text-on-surface hover:border-primary">
+          <span class="material-symbols-outlined text-[22px]">menu</span>
+        </button>
+      </div>
+
+      <div id="mobile-menu" hidden class="lg:hidden border-t border-outline bg-surface-secondary px-6 py-6 flex flex-col gap-4">
+        <a href="../home/Home.html" class="font-label text-label-lg text-on-surface-muted py-1">Home</a>
+        <a href="../about/About.html" class="font-label text-label-lg text-on-surface-muted py-1">About</a>
+        <a href="../services/Services.html" class="font-label text-label-lg text-on-surface-muted py-1">Services</a>
+        <a href="../trainers/Trainers.html" class="font-label text-label-lg text-primary py-1">Trainers</a>
+        <a href="../membership/Membership.html" class="font-label text-label-lg text-on-surface-muted py-1">Membership</a>
+        <a href="../contact/Contact.html" class="font-label text-label-lg text-on-surface-muted py-1">Contact</a>
+        <div class="pt-4 border-t border-outline flex items-center gap-3">
+          <a href="../login/Login.html" class="flex-1 text-center py-2.5 rounded border border-outline-strong text-on-surface font-label text-label-lg">Login</a>
+          <a href="../signup/Signup.html" class="flex-1 text-center py-2.5 rounded bg-primary text-on-primary font-label text-label-lg uppercase">Join Now</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Page Header -->
+      <section class="py-16 md:py-20 bg-surface-secondary border-b border-outline">
+        <div class="max-w-7xl mx-auto px-6">
+          <p class="font-label text-label-md uppercase tracking-wider text-primary mb-2">Coaching Roster</p>
+          <h1 data-design-text-token="display-xl" class="font-headline text-display-xl-mobile md:text-display-xl uppercase text-on-surface">
+            EXPERT <span class="text-primary">TRAINERS</span>
+          </h1>
+          <p class="font-body text-body-lg text-on-surface-muted max-w-2xl mt-3">
+            Accredited strength, hypertrophy, and conditioning coaches committed to measurable member progress.
+          </p>
+        </div>
+      </section>
+
+      <!-- Trainer Cards -->
+      <section class="py-16 md:py-24 bg-surface">
+        <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 items-stretch">
+
+          <article class="bg-surface-card border border-outline rounded-md overflow-hidden flex flex-col hover:border-primary transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA42YqEQ2QqrQX8Tntwh3qxBrCe05rMjc5-kfvsXT7ZVpBOwjTfgDzthVdMhH6FF_SOS4L_1h4oZP3BOC0UkWjlz1-kGvgjqQsxBfCfXY0b1XDc178pQV3wfLNNAYe7-p0Tox9EcAi41HMJKC_fkMuZmW0l-k4QFYXOHzC7TJl13J2nnLeWlwM4LspfB3jlbkvgP-P5SAPxH9dDbXi3TeHNyon_mx6kXrtS6uljzfgq1btO" alt="Coach Vikram Rao" class="w-full h-80 object-cover object-top">
+            <div class="p-6 flex-1 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="font-title text-title-lg text-on-surface">Vikram Rao</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-secondary border border-outline text-primary font-label text-label-md tabular-nums">8 Yrs</span>
+                </div>
+                <p class="font-label text-label-md text-primary uppercase">Strength &amp; Powerlifting</p>
+                <p class="font-body text-body-sm text-on-surface-muted">NSCA-CSCS coach specializing in barbell mechanics, squat/deadlift peaking, and injury-free strength progression.</p>
+              </div>
+              <a href="../contact/Contact.html" class="w-full text-center py-2.5 rounded bg-surface-secondary border border-outline-strong text-on-surface font-label text-label-lg hover:border-primary hover:text-primary transition-colors">Book Assessment</a>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md overflow-hidden flex flex-col hover:border-primary transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAt_BhJEiVYSNxP13QGVjlxsuOmMFE-2d6-q9xkVyVeDHiSjUeE5IaePlFaVRI0OF3JXi7LVmo_gazVYhAC7CvZgnanRrYD4d3Iy18kRcaIRFw369fvlFAa9zzBt1nosGhrJHm2tov4sxhlLUbW3qdHczSEAHqGwXsMz9vDCOfCW2cCS0hpc9_MO2f9bvd3dG3bLudy7aLepgVIu9wvBopOCuOytvXOvzwAACRPKWmmwRCX" alt="Coach Ananya Sharma" class="w-full h-80 object-cover object-top">
+            <div class="p-6 flex-1 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="font-title text-title-lg text-on-surface">Ananya Sharma</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-secondary border border-outline text-primary font-label text-label-md tabular-nums">6 Yrs</span>
+                </div>
+                <p class="font-label text-label-md text-primary uppercase">Personal Training &amp; Mobility</p>
+                <p class="font-body text-body-sm text-on-surface-muted">ACE-certified personal trainer focused on sustainable fat loss, core stability, and joint-friendly strength.</p>
+              </div>
+              <a href="../contact/Contact.html" class="w-full text-center py-2.5 rounded bg-surface-secondary border border-outline-strong text-on-surface font-label text-label-lg hover:border-primary hover:text-primary transition-colors">Book Assessment</a>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md overflow-hidden flex flex-col hover:border-primary transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAyYHtUMYrxTAd9QmCcxJCd0I2IudISbEIOl7hbM4yOUHnsftwN0gt73e6zJfh1FCZ6lKEz_QIWTkuWIaZI3s6u7iGy_FNpyWGBgki6UYmSzUW4HCTiW9NmxOWVLUR4f-fbAUrL89UkNvceOCerIhDJ-LQ3GtiXioXLnhN1YVFqRonKBAblxO5VC63kDIWlNgejCqhDsIUDYppKHAv7tbDKjnOrpAXYdr5sUeGGqPNZ8SzH" alt="Coach Kabir Verma" class="w-full h-80 object-cover object-top">
+            <div class="p-6 flex-1 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="font-title text-title-lg text-on-surface">Kabir Verma</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-secondary border border-outline text-primary font-label text-label-md tabular-nums">9 Yrs</span>
+                </div>
+                <p class="font-label text-label-md text-primary uppercase">Muscle Building</p>
+                <p class="font-body text-body-sm text-on-surface-muted">Hypertrophy specialist and physique coach guiding intermediate and advanced lifters through structured volume blocks.</p>
+              </div>
+              <a href="../contact/Contact.html" class="w-full text-center py-2.5 rounded bg-surface-secondary border border-outline-strong text-on-surface font-label text-label-lg hover:border-primary hover:text-primary transition-colors">Book Assessment</a>
+            </div>
+          </article>
+
+          <article class="bg-surface-card border border-outline rounded-md overflow-hidden flex flex-col hover:border-primary transition-colors duration-state-change">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAZy--b5IsbNskjquWNtJ7BPLEsFCrtsLcmRIJpDM25Ttg5k_6hu1qI4ToQ8cQqtVECZ4xDTZ8anbEmARKOfTR8MqLLWD3eqlV-sdtd8lhExngFmyYSCmGZ3yUxy9s0KaDt0ElvIMl1FzopxanrzPdIrH4kYAQXQCvY3i--Fqh08BBCzQVX5nNy5c1ri_fQ9vE3W10rH8K3CfHoxLMMouSoiyeK0VAIk8cOI-1l3SxLS8I" alt="Coach Meera Nair" class="w-full h-80 object-cover object-top">
+            <div class="p-6 flex-1 flex flex-col justify-between gap-4">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <h2 class="font-title text-title-lg text-on-surface">Meera Nair</h2>
+                  <span class="px-2.5 py-0.5 rounded-full bg-surface-secondary border border-outline text-primary font-label text-label-md tabular-nums">5 Yrs</span>
+                </div>
+                <p class="font-label text-label-md text-primary uppercase">Functional &amp; HIIT</p>
+                <p class="font-body text-body-sm text-on-surface-muted">Former track athlete leading high-intensity turf conditioning, sled work, and metabolic endurance sessions.</p>
+              </div>
+              <a href="../contact/Contact.html" class="w-full text-center py-2.5 rounded bg-surface-secondary border border-outline-strong text-on-surface font-label text-label-lg hover:border-primary hover:text-primary transition-colors">Book Assessment</a>
+            </div>
+          </article>
+
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-surface-secondary border-t border-outline">
+      <div class="max-w-7xl mx-auto px-6 py-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
+        <div class="flex flex-col gap-4">
+          <a href="../home/Home.html" class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">bolt</span>
+            </span>
+            <span class="font-headline text-headline-sm uppercase tracking-wider text-on-surface">FIT<span class="text-primary">ZONE</span></span>
+          </a>
+          <p class="font-body text-body-sm text-on-surface-muted">
+            Modern athletic strength and conditioning club in Indiranagar, Bengaluru. Open daily 5:00 AM – 11:00 PM.
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <h3 class="font-label text-label-md uppercase tracking-wider text-on-surface">Navigation</h3>
+          <a href="../about/About.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">About FitZone</a>
+          <a href="../services/Services.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Training Services</a>
+          <a href="../trainers/Trainers.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Our Trainers</a>
+          <a href="../membership/Membership.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Membership Plans</a>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <h3 class="font-label text-label-md uppercase tracking-wider text-on-surface">Member Portal</h3>
+          <a href="../login/Login.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Member Login</a>
+          <a href="../signup/Signup.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Create Account</a>
+          <a href="../user-dashboard/UserDashboard.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Member Dashboard</a>
+          <a href="../admin-dashboard/AdminDashboard.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Admin Console</a>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <h3 class="font-label text-label-md uppercase tracking-wider text-on-surface">Contact</h3>
+          <p class="font-body text-body-sm text-on-surface-muted">100 Feet Road, Indiranagar, Bengaluru 560038</p>
+          <p class="font-body text-body-sm text-on-surface-muted tabular-nums">+91 80 4123 9800</p>
+          <p class="font-body text-body-sm text-primary">hello@fitzone.in</p>
+        </div>
+      </div>
+      <div class="border-t border-outline">
+        <div class="max-w-7xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p class="font-body text-body-sm text-on-surface-muted">© 2026 FitZone Fitness Pvt. Ltd. All rights reserved.</p>
+          <div class="flex items-center gap-6">
+            <a href="../contact/Contact.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Privacy Policy</a>
+            <a href="../contact/Contact.html" class="font-body text-body-sm text-on-surface-muted hover:text-primary">Terms of Service</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const btn = document.getElementById('mobile-menu-btn');
+    const menu = document.getElementById('mobile-menu');
+    if (btn && menu) {
+      btn.addEventListener('click', () => {
+        const isHidden = menu.hasAttribute('hidden');
+        if (isHidden) menu.removeAttribute('hidden');
+        else menu.setAttribute('hidden', '');
+      });
+    }
+  </script>
+
+
+</body></html>

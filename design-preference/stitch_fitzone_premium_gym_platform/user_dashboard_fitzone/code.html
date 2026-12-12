@@ -1,0 +1,270 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Member Dashboard — FitZone</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'neon-lime': '#B6FF00',
+        'primary': '#B6FF00',
+        'on-primary': '#080808',
+        'primary-container': '#243600',
+        'on-primary-container': '#D6FF8B',
+        'surface': '#080808',
+        'surface-secondary': '#151515',
+        'surface-card': '#1B1B1B',
+        'surface-elevated': '#242424',
+        'on-surface': '#FFFFFF',
+        'on-surface-muted': '#A0A0A0',
+        'outline': '#2C2C2C',
+        'outline-strong': '#474646',
+        'success': '#B6FF00',
+        'on-success': '#080808',
+        'warning': '#FACC15',
+        'on-warning': '#080808',
+        'error': '#FF5449',
+        'on-error': '#080808',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'section-lg': '96px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Bebas Neue"', 'sans-serif'],
+        'headline': ['"Bebas Neue"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '72px', letterSpacing: '1.5px', fontWeight: '400' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '1px', fontWeight: '400' }],
+        'display-lg': ['56px', { lineHeight: '58px', letterSpacing: '1.2px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '0.8px', fontWeight: '400' }],
+        'headline-lg': ['40px', { lineHeight: '44px', letterSpacing: '1px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'headline-md': ['30px', { lineHeight: '34px', letterSpacing: '0.8px', fontWeight: '400' }],
+        'headline-sm': ['24px', { lineHeight: '28px', letterSpacing: '0.6px', fontWeight: '400' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.6px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex flex-col lg:flex-row bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Sidebar -->
+    <aside class="w-full lg:w-[260px] lg:min-h-[1024px] bg-surface-secondary border-b lg:border-b-0 lg:border-r border-outline flex flex-col justify-between shrink-0" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="p-6 flex flex-col gap-8">
+        <div class="flex items-center justify-between">
+          <a href="../home/Home.html" class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded bg-primary text-on-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" style="font-variation-settings: &#39;FILL&#39; 1;">bolt</span>
+            </span>
+            <span class="font-headline text-headline-sm uppercase tracking-wider text-on-surface">FIT<span class="text-primary">ZONE</span></span>
+          </a>
+          <span class="lg:hidden font-label text-label-md text-primary uppercase">Member Portal</span>
+        </div>
+
+        <nav aria-label="Member Sidebar" class="flex lg:flex-col gap-2 overflow-x-auto">
+          <a href="#overview" class="flex items-center gap-3 px-4 py-3 rounded bg-primary text-on-primary font-label text-label-lg whitespace-nowrap">
+            <span class="material-symbols-outlined text-[20px]">dashboard</span>
+            <span>Overview</span>
+          </a>
+          <a href="#membership" class="flex items-center gap-3 px-4 py-3 rounded text-on-surface-muted hover:bg-surface-card hover:text-on-surface font-label text-label-lg whitespace-nowrap transition-colors">
+            <span class="material-symbols-outlined text-[20px]">card_membership</span>
+            <span>My Membership</span>
+          </a>
+          <a href="#payments" class="flex items-center gap-3 px-4 py-3 rounded text-on-surface-muted hover:bg-surface-card hover:text-on-surface font-label text-label-lg whitespace-nowrap transition-colors">
+            <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+            <span>Payment History</span>
+          </a>
+          <a href="#profile" class="flex items-center gap-3 px-4 py-3 rounded text-on-surface-muted hover:bg-surface-card hover:text-on-surface font-label text-label-lg whitespace-nowrap transition-colors">
+            <span class="material-symbols-outlined text-[20px]">person</span>
+            <span>My Profile</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="hidden lg:block p-6 border-t border-outline">
+        <a href="../login/Login.html" class="flex items-center gap-3 px-4 py-3 rounded text-on-surface-muted hover:bg-surface-card hover:text-error font-label text-label-lg transition-colors">
+          <span class="material-symbols-outlined text-[20px]">logout</span>
+          <span>Logout</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Dashboard -->
+    <main class="flex-1 p-6 md:p-10 max-w-6xl flex flex-col gap-8">
+      <!-- Welcome Header -->
+      <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline pb-6">
+        <div class="flex flex-col gap-1">
+          <p class="font-label text-label-md uppercase tracking-wider text-primary">Member Dashboard</p>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg uppercase text-on-surface">
+            Welcome back, Arjun Mehta
+          </h1>
+        </div>
+        <div class="flex items-center gap-3">
+          <!-- COMPONENT: badge-status-success -->
+          <span data-component-id="badge-status-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary-container border border-primary/40 text-on-primary-container font-label text-label-md uppercase tracking-wide">
+            <span class="w-2 h-2 rounded-full bg-primary"></span>
+            <span data-design-text-token="label-md">Active Membership</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Current Membership Card -->
+      <section id="membership" class="bg-surface-card border border-primary/40 rounded-md p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-[0_0_24px_rgba(182,255,0,0.08)]">
+        <div class="flex flex-col gap-5 flex-1">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="px-3 py-1 rounded-full bg-primary text-on-primary font-label text-label-md uppercase">Yearly Plan • 12 Months</span>
+            <span class="font-body text-body-sm text-on-surface-muted tabular-nums">Member ID: FZ-IND-4082</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-2">
+            <div>
+              <p class="font-label text-label-md uppercase text-on-surface-muted">Start Date</p>
+              <p class="font-title text-title-lg text-on-surface tabular-nums mt-1">15 Jan 2026</p>
+            </div>
+            <div>
+              <p class="font-label text-label-md uppercase text-on-surface-muted">Expiry Date</p>
+              <p class="font-title text-title-lg text-on-surface tabular-nums mt-1">14 Jan 2027</p>
+            </div>
+            <div>
+              <p class="font-label text-label-md uppercase text-on-surface-muted">Days Remaining</p>
+              <p class="font-headline text-headline-md text-primary tabular-nums mt-0.5">33 Days</p>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0">
+          <a href="../membership/Membership.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded bg-primary text-on-primary font-label text-label-lg uppercase tracking-wide hover:brightness-110 transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+            <span data-design-text-token="label-lg">Renew Membership</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- Quick Statistics -->
+      <section id="overview" class="grid grid-cols-1 sm:grid-cols-3 gap-6 items-stretch">
+        <article class="bg-surface-card border border-outline rounded-md p-6 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-on-surface-muted">
+            <span class="font-label text-label-md uppercase">Workouts This Month</span>
+            <span class="material-symbols-outlined text-primary text-[20px]">fitness_center</span>
+          </div>
+          <p class="font-headline text-display-lg text-on-surface tabular-nums">18</p>
+          <p class="font-body text-body-sm text-primary">+4 vs last month</p>
+        </article>
+
+        <article class="bg-surface-card border border-outline rounded-md p-6 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-on-surface-muted">
+            <span class="font-label text-label-md uppercase">Current Streak</span>
+            <span class="material-symbols-outlined text-primary text-[20px]">local_fire_department</span>
+          </div>
+          <p class="font-headline text-display-lg text-on-surface tabular-nums">6 Days</p>
+          <p class="font-body text-body-sm text-on-surface-muted">Personal best: 14 days</p>
+        </article>
+
+        <article class="bg-surface-card border border-outline rounded-md p-6 flex flex-col gap-2">
+          <div class="flex items-center justify-between text-on-surface-muted">
+            <span class="font-label text-label-md uppercase">Next PT Assessment</span>
+            <span class="material-symbols-outlined text-primary text-[20px]">event</span>
+          </div>
+          <p class="font-headline text-headline-lg text-on-surface tabular-nums">19 Dec 2026</p>
+          <p class="font-body text-body-sm text-on-surface-muted">With Coach Vikram Rao</p>
+        </article>
+      </section>
+
+      <!-- Recent Payment History -->
+      <section id="payments" class="flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-headline-md uppercase text-on-surface">Recent Payment History</h2>
+        </div>
+
+        <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto bg-surface-card border border-outline rounded-md">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-secondary border-b border-outline">
+              <tr>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md uppercase tracking-wider text-on-surface-muted">Invoice</th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md uppercase tracking-wider text-on-surface-muted">Plan</th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md uppercase tracking-wider text-on-surface-muted">Date</th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md uppercase tracking-wider text-on-surface-muted">Amount</th>
+                <th scope="col" class="px-5 py-3.5 font-label text-label-md uppercase tracking-wider text-on-surface-muted">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline">
+              <tr>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface tabular-nums">#FZ-2049</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface">Yearly Plan (12 Months)</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface-muted tabular-nums">15 Jan 2026</td>
+                <td class="px-5 py-4 font-body text-body-md text-primary font-semibold tabular-nums">₹8,999</td>
+                <td class="px-5 py-4"><span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-md uppercase">Paid</span></td>
+              </tr>
+              <tr>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface tabular-nums">#FZ-1412</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface">Half-Yearly Plan (6 Months)</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface-muted tabular-nums">12 Jul 2025</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface font-semibold tabular-nums">₹4,999</td>
+                <td class="px-5 py-4"><span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-md uppercase">Paid</span></td>
+              </tr>
+              <tr>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface tabular-nums">#FZ-1104</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface">Monthly Plan (1 Month)</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface-muted tabular-nums">10 Jun 2025</td>
+                <td class="px-5 py-4 font-body text-body-md text-on-surface font-semibold tabular-nums">₹999</td>
+                <td class="px-5 py-4"><span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-md uppercase">Paid</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+
+</body></html>
