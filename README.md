@@ -89,6 +89,26 @@ cd fitzone3
    npm run build
    ```
 
-### 3. Backend Setup (`server/`) *(coming in Phases 4–5)*
-- Copy `server/.env.example` to `server/.env` and configure `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and Razorpay credentials.
-- Backend installation and run scripts will be added in Phases 4 and 5.
+### 3. Backend Setup (`server/`)
+1. Navigate to the backend directory:
+   ```bash
+   cd server
+   ```
+2. Create a local environment file from the template:
+   ```bash
+   cp .env.example .env
+   ```
+   Configure `MONGODB_URI` (MongoDB Atlas connection string), `JWT_SECRET`, `CLIENT_URL` (`http://localhost:5173`), and optional `ADMIN_EMAIL` / `ADMIN_PASSWORD` for initial admin seeding.
+3. Install dependencies:
+   ```bash
+   npm install
+   ```
+4. Seed default membership plans and initial admin account (optional):
+   ```bash
+   npm run seed
+   ```
+5. Start the Express API server:
+   ```bash
+   npm run dev
+   ```
+   The API runs at `http://localhost:5000` (health check: `GET /api/health`).

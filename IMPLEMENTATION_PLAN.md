@@ -410,18 +410,24 @@ server/
 - **Completion Criteria:** Models validate invalid inputs and database seeds cleanly.
 
 ### Phase 6: Membership Management
+- **Status:** Completed (Plans & Membership Core; `/api/contact` deferred separately).
 - **Objective:** Implement plan retrieval, active membership queries, expiry sync, and renewal extension logic.
 - **Tasks:** Build `planController`, `planRoutes`, `membershipService` (`getCurrentMembershipWithRemainingDays`, `activateOrExtendMembership`, `syncExpiredMemberships`), `membershipController`, `membershipRoutes`, `contactController`, `contactRoutes`; connect `MembershipPage` and `HomePage` plan preview to live `/api/plans`.
-- **Files to Create:** `server/src/controllers/planController.js`, `server/src/routes/planRoutes.js`, `server/src/services/membershipService.js`, `server/src/controllers/membershipController.js`, `server/src/routes/membershipRoutes.js`, `server/src/controllers/contactController.js`, `server/src/routes/contactRoutes.js`, `client/src/services/membershipService.js`.
+- **Implemented Files & Notes:**
+  - Backend: `planRepository.js`, `membershipRepository.js` (with optional Mongoose `session` support for Phase 7 transactions), `planService.js`, `membershipService.js` (lifecycle states `active`/`scheduled`/`expired`/`cancelled`, lazy expiry sync, continuous coverage remaining-days math, internal-only `activateOrExtendMembership` preserving separate renewal records), `planController.js`, `membershipController.js`, `planRoutes.js`, `membershipRoutes.js`, `planValidator.js`, `membershipValidator.js`, `validateMiddleware.js` (`validateParams`/`validateQuery`), `app.js`, `server.js` (`seedPlans()` on boot), and `server/tests/membership.test.js`.
+  - Frontend: `planService.js`, `membershipService.js`, `useActivePlans.js`, `formatters.js`, `StatusBadge.jsx`, `MembershipSummaryCard.jsx`, `PlanShowcaseGrid.jsx`, plus DB-connected `HomePage.jsx`, `MembershipPage.jsx`, `UserOverviewPage.jsx`, and `UserMembershipPage.jsx` (resolving `?plan=<slug>` in memory; activation strictly reserved for Phase 7 Razorpay verification).
 - **Dependencies:** Phase 3, Phase 4, Phase 5.
 - **Expected Output:** Live DB-driven pricing on frontend and accurate membership status/remaining-days API.
 - **Testing Requirements:** Unit/API tests verifying remaining-days math, expiry transition, and active-extension date addition.
 - **Completion Criteria:** Changing a plan price in MongoDB immediately updates `/membership` and `/`.
 
 ### Phase 7: Razorpay Integration
+- **Status:** Completed (Razorpay Test Mode integration, crash-safe order creation, capture verification, webhook deduplication, MongoDB ACID settlement, and Payment History UI).
 - **Objective:** Implement secure end-to-end Razorpay payment processing with signature & webhook verification.
 - **Tasks:** Configure `razorpay.js`; implement `paymentService` (`createOrder`, `verifyCheckoutSignature`, `handleWebhook`, atomic `activateMembershipFromPayment`), `paymentController`, `paymentRoutes` (mounting `/webhook` with `express.raw()`); build `CheckoutPage.jsx` and Razorpay checkout helper (`paymentService.js`).
-- **Files to Create:** `server/src/config/razorpay.js`, `server/src/services/paymentService.js`, `server/src/controllers/paymentController.js`, `server/src/routes/paymentRoutes.js`, `server/src/validators/paymentValidator.js`, `client/src/services/paymentService.js`, `client/src/pages/checkout/CheckoutPage.jsx`.
+- **Implemented Files & Notes:**
+  - Backend: `config/razorpay.js`, `config/env.js`, `models/Payment.js` (`schemaVersion` 1/2 compatibility, partial unique indexes), `models/Membership.js` (partial unique `paymentId`), `models/WebhookEvent.js`, `seeds/migratePhase7Indexes.js`, `repositories/paymentRepository.js`, `repositories/webhookEventRepository.js`, `validators/paymentValidator.js`, `middlewares/rateLimitMiddleware.js` (`paymentRateLimiter`), `services/paymentService.js` (mandatory UUID `idempotencyKey`, heartbeat lease & receipt reconciliation, Checkout HMAC + Razorpay `payments.fetch`/`orders.fetch`, raw webhook HMAC + `x-razorpay-event-id` + `order.paid` `orders.fetchPayments`, MongoDB ACID `session.withTransaction`), `controllers/paymentController.js`, `routes/paymentRoutes.js`, `app.js`, and `tests/payment.test.js`.
+  - Frontend: `services/paymentService.js`, `components/ui/StatusBadge.jsx` (`paid`/`pending`/`failed`), integrated Razorpay Checkout on `pages/user/UserMembershipPage.jsx` (`/dashboard/membership?plan=<slug>`, no separate `/checkout` page), and `pages/user/UserPaymentsPage.jsx` (`/dashboard/payments`).
 - **Dependencies:** Phase 4, Phase 5, Phase 6.
 - **Expected Output:** Complete Razorpay test-mode payment -> verification -> membership activation flow.
 - **Testing Requirements:** Test valid checkout, tampered signature (`400`), duplicate `/verify` + webhook replay (single activation), and `payment.failed` handling via Postman/ngrok.
