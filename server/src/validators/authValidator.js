@@ -1,6 +1,20 @@
 import { z } from 'zod';
 
-const passwordField = z
+export const nameField = z
+  .string({ required_error: 'Full name is required.' })
+  .trim()
+  .min(2, 'Full name must be at least 2 characters.')
+  .max(80, 'Full name cannot exceed 80 characters.');
+
+export const phoneField = z
+  .string()
+  .trim()
+  .refine(
+    (val) => val === '' || /^[+\d\s()-]{7,20}$/.test(val),
+    'Please enter a valid phone number.'
+  );
+
+export const passwordField = z
   .string({ required_error: 'Password is required.' })
   .min(8, 'Password must be at least 8 characters long.')
   .max(72, 'Password cannot exceed 72 characters.')
@@ -8,25 +22,13 @@ const passwordField = z
   .regex(/\d/, 'Password must include at least one number.');
 
 export const registerSchema = z.object({
-  name: z
-    .string({ required_error: 'Full name is required.' })
-    .trim()
-    .min(2, 'Full name must be at least 2 characters.')
-    .max(80, 'Full name cannot exceed 80 characters.'),
+  name: nameField,
   email: z
     .string({ required_error: 'Email address is required.' })
     .trim()
     .toLowerCase()
     .email('Please enter a valid email address.'),
-  phone: z
-    .string()
-    .trim()
-    .optional()
-    .default('')
-    .refine(
-      (val) => val === '' || /^[+\d\s()-]{7,20}$/.test(val),
-      'Please enter a valid phone number.'
-    ),
+  phone: phoneField.optional().default(''),
   password: passwordField,
 });
 

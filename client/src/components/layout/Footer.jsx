@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import BrandLogo from '../common/BrandLogo';
 import Container from '../common/Container';
+import { CONTACT_DETAILS } from '../../data/publicData';
 
 export default function Footer() {
   return (
@@ -9,7 +10,7 @@ export default function Footer() {
         <div className="flex flex-col gap-4">
           <BrandLogo to="/" size="sm" />
           <p className="font-body text-body-sm text-on-surface-muted">
-            Modern athletic strength and conditioning club in Indiranagar, Bengaluru. Open daily 5:00 AM – 11:00 PM.
+            Modern athletic strength and conditioning club in Hamirpur, Himachal Pradesh. Open daily 5:00 AM – 11:00 PM.
           </p>
         </div>
 
@@ -54,12 +55,12 @@ export default function Footer() {
             Contact
           </h3>
           <p className="font-body text-body-sm text-on-surface-muted">
-            100 Feet Road, Indiranagar, Bengaluru 560038
+            {CONTACT_DETAILS.address}
           </p>
           <p className="font-body text-body-sm text-on-surface-muted tabular-nums">
-            +91 80 4123 9800
+            {CONTACT_DETAILS.phone}
           </p>
-          <p className="font-body text-body-sm text-primary">hello@fitzone.in</p>
+          <p className="font-body text-body-sm text-primary">{CONTACT_DETAILS.email}</p>
         </div>
       </Container>
 

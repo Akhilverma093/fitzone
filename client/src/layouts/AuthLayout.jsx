@@ -2,8 +2,7 @@ import { Link, Outlet } from 'react-router-dom';
 import BrandLogo from '../components/common/BrandLogo';
 import MediaImage from '../components/public/MediaImage';
 
-const AUTH_SIDEBAR_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrBhry1vsErmaXls0bZ1jMUJfryeVaV84VndgSvItQseIr7gbYb5_8bxyKInu_ImMNTk93NPv1JdrVLuXW2lkcqq8QFM7B3yjlx7YLeH5XPM9W79pO21DEI1iVPDyaTIBbPa82HeHwCnZ8ejHNWFZ-ot_JiDKmHajJ53fq9YHnSKaBfzYBPe02VcOj2SMri_CDPPs0UTzVU5Cb39YSjZ8BhzlrSrSIdSQ7tg13VXms9s70fJWg';
+const AUTH_SIDEBAR_IMAGE = '/images/auth-bg.jpg';
 
 export default function AuthLayout() {
   return (

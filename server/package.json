@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test tests/*.test.js"
+    "seed": "node src/seeds/seedDatabase.js",
+    "migrate:phase7": "node src/seeds/migratePhase7Indexes.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -16,7 +18,9 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
+    "mongoose": "^9.13.4",
     "nodemailer": "^6.9.16",
+    "razorpay": "^2.9.8",
     "zod": "^3.24.1"
   }
 }

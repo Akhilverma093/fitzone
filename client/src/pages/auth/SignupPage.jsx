@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { Lock, Mail, Phone, User } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SectionHeading from '../../components/common/SectionHeading';
@@ -7,10 +13,15 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Loading from '../../components/ui/Loading';
 import { useAuth } from '../../hooks/useAuth';
+import {
+  buildAuthSwitchPath,
+  resolveSignupRedirectTarget,
+} from '../../utils/authRedirect';
 
 export default function SignupPage() {
   const { register, isAuthenticated, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const selectedPlan = searchParams.get('plan');
 
@@ -24,13 +35,18 @@ export default function SignupPage() {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
+  const redirectTarget = resolveSignupRedirectTarget({
+    planParam: selectedPlan,
+    fromLocation: location.state?.from,
+    userRole: user?.role,
+  });
+
   if (authLoading) {
     return <Loading label="Checking session..." />;
   }
 
   if (isAuthenticated) {
-    const defaultTarget = user?.role === 'admin' ? '/admin' : '/dashboard';
-    return <Navigate to={defaultTarget} replace />;
+    return <Navigate to={redirectTarget} replace />;
   }
 
   function handleChange(field) {
@@ -73,17 +89,21 @@ export default function SignupPage() {
 
     setSubmitting(true);
     try {
-      await register({
+      const registeredUser = await register({
         name: form.name.trim(),
         email: form.email.trim(),
         phone: form.phone.trim(),
         password: form.password,
       });
       toast.success('Account created! Welcome to FitZone.');
-      const target = selectedPlan
-        ? `/dashboard/membership?plan=${encodeURIComponent(selectedPlan)}`
-        : '/dashboard';
-      navigate(target, { replace: true });
+      navigate(
+        resolveSignupRedirectTarget({
+          planParam: selectedPlan,
+          fromLocation: location.state?.from,
+          userRole: registeredUser?.role,
+        }),
+        { replace: true }
+      );
     } catch (error) {
       const apiErrors = error?.response?.data?.errors;
       if (Array.isArray(apiErrors) && apiErrors.length > 0) {
@@ -188,7 +208,14 @@ export default function SignupPage() {
 
       <p className="font-body text-body-sm text-on-surface-muted text-center">
         Already a member?{' '}
-        <Link to="/login" className="font-label text-label-lg text-primary hover:underline">
+        <Link
+          to={buildAuthSwitchPath('/login', {
+            planParam: selectedPlan,
+            fromLocation: location.state?.from,
+          })}
+          state={location.state}
+          className="font-label text-label-lg text-primary hover:underline"
+        >
           Log in here
         </Link>
       </p>

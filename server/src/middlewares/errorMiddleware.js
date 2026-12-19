@@ -6,18 +6,46 @@ export function notFoundHandler(req, _res, next) {
 }
 
 export function errorHandler(err, _req, res, _next) {
-  const statusCode = err.statusCode || 500;
-  const isServerError = statusCode >= 500;
+  let statusCode = err.statusCode || 500;
+  let message = err.message || 'An unexpected error occurred.';
+  let errors = Array.isArray(err.errors) ? err.errors : [];
 
+  // Mongoose duplicate key error (e.g., unique email, slug, razorpayOrderId)
+  if (err?.code === 11000) {
+    statusCode = 409;
+    const duplicateField = Object.keys(err.keyPattern || {})[0] || 'field';
+    message =
+      duplicateField === 'email'
+        ? 'An account with this email already exists.'
+        : `Duplicate value for ${duplicateField}.`;
+  } else if (err?.name === 'ValidationError') {
+    statusCode = 400;
+    errors = Object.values(err.errors || {}).map((item) => ({
+      field: item.path || 'field',
+      message: item.message,
+    }));
+    message = errors[0]?.message || 'Database validation failed.';
+  } else if (err?.name === 'CastError') {
+    statusCode = 400;
+    message = `Invalid ${err.path || 'identifier'} format.`;
+  }
+
+  const isServerError = statusCode >= 500;
   if (isServerError && env.NODE_ENV !== 'test') {
     console.error('[FitZone API Error]', err);
   }
 
+  if (err?.retryAfterSeconds) {
+    res.set('Retry-After', String(err.retryAfterSeconds));
+  }
+
   res.status(statusCode).json({
     success: false,
-    message: isServerError && env.NODE_ENV === 'production'
-      ? 'Internal server error.'
-      : err.message || 'An unexpected error occurred.',
-    errors: Array.isArray(err.errors) ? err.errors : [],
+    ...(err?.code && typeof err.code === 'string' ? { code: err.code } : {}),
+    message:
+      isServerError && env.NODE_ENV === 'production'
+        ? 'Internal server error.'
+        : message,
+    errors,
   });
 }

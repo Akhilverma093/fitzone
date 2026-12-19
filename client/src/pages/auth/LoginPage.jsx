@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { Lock, Mail } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SectionHeading from '../../components/common/SectionHeading';
@@ -7,11 +13,17 @@ import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import Loading from '../../components/ui/Loading';
 import { useAuth } from '../../hooks/useAuth';
+import {
+  buildAuthSwitchPath,
+  resolveLoginRedirectTarget,
+} from '../../utils/authRedirect';
 
 export default function LoginPage() {
   const { login, isAuthenticated, user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const selectedPlan = searchParams.get('plan');
 
   const [form, setForm] = useState({
     email: '',
@@ -26,7 +38,11 @@ export default function LoginPage() {
   }
 
   if (isAuthenticated) {
-    const defaultTarget = user?.role === 'admin' ? '/admin' : '/dashboard';
+    const defaultTarget = resolveLoginRedirectTarget({
+      fromLocation: location.state?.from,
+      planParam: selectedPlan,
+      userRole: user?.role,
+    });
     return <Navigate to={defaultTarget} replace />;
   }
 
@@ -68,10 +84,11 @@ export default function LoginPage() {
       });
       toast.success(`Welcome back, ${loggedInUser.name}!`);
 
-      const redirectFrom = location.state?.from?.pathname;
-      const target =
-        redirectFrom ||
-        (loggedInUser.role === 'admin' ? '/admin' : '/dashboard');
+      const target = resolveLoginRedirectTarget({
+        fromLocation: location.state?.from,
+        planParam: selectedPlan,
+        userRole: loggedInUser?.role,
+      });
       navigate(target, { replace: true });
     } catch (error) {
       const apiErrors = error?.response?.data?.errors;
@@ -158,7 +175,14 @@ export default function LoginPage() {
 
       <p className="font-body text-body-sm text-on-surface-muted text-center">
         New to FitZone?{' '}
-        <Link to="/signup" className="font-label text-label-lg text-primary hover:underline">
+        <Link
+          to={buildAuthSwitchPath('/signup', {
+            planParam: selectedPlan,
+            fromLocation: location.state?.from,
+          })}
+          state={location.state}
+          className="font-label text-label-lg text-primary hover:underline"
+        >
           Create an account
         </Link>
       </p>

@@ -12,3 +12,15 @@ export const authRateLimiter = rateLimit({
     errors: [],
   },
 });
+
+export const paymentRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.NODE_ENV === 'test' ? 1000 : 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: 'Too many payment requests. Please try again shortly.',
+    errors: [],
+  },
+});

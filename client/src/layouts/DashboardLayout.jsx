@@ -70,7 +70,7 @@ export default function DashboardLayout() {
         </div>
       </aside>
 
-      <main className="flex-1 p-6 md:p-10 max-w-6xl w-full flex flex-col gap-8">
+      <main className="flex-1 min-w-0 p-6 md:p-10 max-w-6xl w-full flex flex-col gap-8">
         <Outlet />
       </main>
     </div>

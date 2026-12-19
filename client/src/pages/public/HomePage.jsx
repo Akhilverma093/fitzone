@@ -16,10 +16,10 @@ import Container from '../../components/common/Container';
 import SectionHeading from '../../components/common/SectionHeading';
 import Button from '../../components/ui/Button';
 import MediaImage from '../../components/public/MediaImage';
-import PlanCard from '../../components/public/PlanCard';
+import PlanShowcaseGrid from '../../components/public/PlanShowcaseGrid';
 import TrainerCard from '../../components/public/TrainerCard';
+import { useActivePlans } from '../../hooks/useActivePlans';
 import {
-  DEFAULT_PLANS,
   FACILITIES,
   HERO_MEDIA,
   HOME_STATS,
@@ -44,6 +44,12 @@ const PROGRAM_ICONS = {
 
 export default function HomePage() {
   const featuredServices = SERVICES.filter((item) => item.featuredOnHome);
+  const {
+    plans,
+    loading: plansLoading,
+    error: plansError,
+    refetch: refetchPlans,
+  } = useActivePlans();
 
   return (
     <>
@@ -319,16 +325,14 @@ export default function HomePage() {
             subtitle="Simple, flexible plans with full access to our Bengaluru training floor."
           />
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-            {DEFAULT_PLANS.map((plan) => (
-              <PlanCard
-                key={plan.slug}
-                plan={plan}
-                compact
-                actionTo="/membership"
-              />
-            ))}
-          </div>
+          <PlanShowcaseGrid
+            plans={plans}
+            loading={plansLoading}
+            error={plansError}
+            onRetry={refetchPlans}
+            compact
+            getActionTo={() => '/membership'}
+          />
         </Container>
       </section>
 

@@ -1,16 +1,36 @@
 import app from './app.js';
+import { connectDB, disconnectDB } from './config/db.js';
 import { env } from './config/env.js';
+import { ensureAdminSeeded, seedPlans } from './seeds/seedDatabase.js';
 
-const server = app.listen(env.PORT, () => {
-  console.info(
-    `[FitZone API] Server running on http://localhost:${env.PORT} (${env.NODE_ENV})`
-  );
-});
+let server;
 
-process.on('SIGINT', () => {
-  server.close(() => process.exit(0));
-});
+async function startServer() {
+  try {
+    await connectDB();
+    await seedPlans();
+    await ensureAdminSeeded();
 
-process.on('SIGTERM', () => {
-  server.close(() => process.exit(0));
-});
+    server = app.listen(env.PORT, () => {
+      console.info(
+        `[FitZone API] Server running on http://localhost:${env.PORT} (${env.NODE_ENV})`
+      );
+    });
+  } catch (error) {
+    console.error('[FitZone API] Failed to start server:', error.message);
+    process.exit(1);
+  }
+}
+
+async function shutdown() {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  await disconnectDB();
+  process.exit(0);
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+startServer();
