@@ -32,6 +32,7 @@ import AdminUsersPage from './pages/admin/AdminUsersPage';
 import AdminMembershipsPage from './pages/admin/AdminMembershipsPage';
 import AdminPlansPage from './pages/admin/AdminPlansPage';
 import AdminPaymentsPage from './pages/admin/AdminPaymentsPage';
+import AdminEnquiriesPage from './pages/admin/AdminEnquiriesPage';
 
 function NotFoundPage() {
   return (
@@ -96,6 +97,7 @@ export default function App() {
           <Route path="memberships" element={<AdminMembershipsPage />} />
           <Route path="plans" element={<AdminPlansPage />} />
           <Route path="payments" element={<AdminPaymentsPage />} />
+          <Route path="enquiries" element={<AdminEnquiriesPage />} />
         </Route>
       </Route>
       </Routes>

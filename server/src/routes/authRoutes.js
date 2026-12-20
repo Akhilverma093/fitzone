@@ -1,7 +1,19 @@
 import { Router } from 'express';
 import { authController } from '../controllers/authController.js';
-import { protect } from '../middlewares/authMiddleware.js';
-import { authRateLimiter } from '../middlewares/rateLimitMiddleware.js';
+import {
+  authenticateLogoutSession,
+  protect,
+} from '../middlewares/authMiddleware.js';
+import {
+  cookieCsrfProtection,
+  requireCsrfProtection,
+} from '../middlewares/csrfMiddleware.js';
+import {
+  authRateLimiter,
+  logoutAllRateLimiter,
+  logoutRateLimiter,
+  refreshRateLimiter,
+} from '../middlewares/rateLimitMiddleware.js';
 import { validateBody } from '../middlewares/validateMiddleware.js';
 import {
   forgotPasswordSchema,
@@ -26,7 +38,28 @@ router.post(
   authController.login
 );
 
-router.post('/logout', protect, authController.logout);
+router.post(
+  '/refresh',
+  refreshRateLimiter,
+  requireCsrfProtection,
+  authController.refresh
+);
+
+router.post(
+  '/logout',
+  logoutRateLimiter,
+  cookieCsrfProtection,
+  authenticateLogoutSession,
+  authController.logout
+);
+
+router.post(
+  '/logout-all',
+  logoutAllRateLimiter,
+  cookieCsrfProtection,
+  protect,
+  authController.logoutAll
+);
 
 router.get('/me', protect, authController.me);
 

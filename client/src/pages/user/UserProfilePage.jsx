@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Calendar,
   CheckCircle2,
   KeyRound,
   Lock,
+  LogOut,
   Mail,
   Phone,
+  ShieldAlert,
   ShieldCheck,
   User,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SectionHeading from '../../components/common/SectionHeading';
+import DashboardModal from '../../components/dashboard/DashboardModal';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Loading from '../../components/ui/Loading';
@@ -42,7 +46,8 @@ function mapFieldErrors(apiErrors) {
 }
 
 export default function UserProfilePage() {
-  const { refreshUser } = useAuth();
+  const { refreshUser, logoutAll, clearSession } = useAuth();
+  const navigate = useNavigate();
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -57,6 +62,11 @@ export default function UserProfilePage() {
   const [passwordErrors, setPasswordErrors] = useState({});
   const [passwordBanner, setPasswordBanner] = useState(null);
   const [savingPassword, setSavingPassword] = useState(false);
+
+  const [logoutAllOpen, setLogoutAllOpen] = useState(false);
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
+  const [logoutAllError, setLogoutAllError] = useState('');
+  const logoutAllLockRef = useRef(false);
 
   const syncFormWithProfile = useCallback((userDoc) => {
     setProfileForm({
@@ -92,7 +102,53 @@ export default function UserProfilePage() {
   }
 
   if (loadError) {
-    return (
+    function handleOpenLogoutAllModal() {
+    setLogoutAllError('');
+    setLogoutAllOpen(true);
+  }
+
+  function handleCloseLogoutAllModal() {
+    if (loggingOutAll) return;
+    setLogoutAllError('');
+    setLogoutAllOpen(false);
+  }
+
+  async function handleConfirmLogoutAll() {
+    if (logoutAllLockRef.current || loggingOutAll) return;
+    logoutAllLockRef.current = true;
+    setLoggingOutAll(true);
+    setLogoutAllError('');
+
+    try {
+      if (typeof logoutAll !== 'function') {
+        throw new Error('Global logout service is unavailable.');
+      }
+      await logoutAll();
+      setLogoutAllOpen(false);
+      const notice = {
+        type: 'info',
+        message:
+          'You have been signed out from all devices. Please log in again.',
+      };
+      toast.success('Signed out from all devices.');
+      navigate('/login', {
+        replace: true,
+        state: { authNotice: notice },
+      });
+    } catch (error) {
+      const message =
+        error?.normalizedMessage ||
+        error?.message ||
+        'Unable to sign out from all devices right now.';
+      setLogoutAllError(message);
+      toast.error(message);
+    } finally {
+      setLoggingOutAll(false);
+      logoutAllLockRef.current = false;
+    }
+  }
+
+  return (
       <div
         role="alert"
         className="bg-surface-card border border-error/40 rounded-md p-8 flex flex-col items-start gap-4"
@@ -106,7 +162,53 @@ export default function UserProfilePage() {
   }
 
   if (!profile) {
-    return (
+    function handleOpenLogoutAllModal() {
+    setLogoutAllError('');
+    setLogoutAllOpen(true);
+  }
+
+  function handleCloseLogoutAllModal() {
+    if (loggingOutAll) return;
+    setLogoutAllError('');
+    setLogoutAllOpen(false);
+  }
+
+  async function handleConfirmLogoutAll() {
+    if (logoutAllLockRef.current || loggingOutAll) return;
+    logoutAllLockRef.current = true;
+    setLoggingOutAll(true);
+    setLogoutAllError('');
+
+    try {
+      if (typeof logoutAll !== 'function') {
+        throw new Error('Global logout service is unavailable.');
+      }
+      await logoutAll();
+      setLogoutAllOpen(false);
+      const notice = {
+        type: 'info',
+        message:
+          'You have been signed out from all devices. Please log in again.',
+      };
+      toast.success('Signed out from all devices.');
+      navigate('/login', {
+        replace: true,
+        state: { authNotice: notice },
+      });
+    } catch (error) {
+      const message =
+        error?.normalizedMessage ||
+        error?.message ||
+        'Unable to sign out from all devices right now.';
+      setLogoutAllError(message);
+      toast.error(message);
+    } finally {
+      setLoggingOutAll(false);
+      logoutAllLockRef.current = false;
+    }
+  }
+
+  return (
       <div className="bg-surface-card border border-outline rounded-md p-8 flex flex-col items-start gap-4">
         <p className="font-body text-body-md text-on-surface-muted">
           No profile information is available for this account.
@@ -121,7 +223,53 @@ export default function UserProfilePage() {
   const isProfileDirty = hasProfileChanges(profile, profileForm);
 
   function handleProfileFieldChange(field) {
-    return (event) => {
+    function handleOpenLogoutAllModal() {
+    setLogoutAllError('');
+    setLogoutAllOpen(true);
+  }
+
+  function handleCloseLogoutAllModal() {
+    if (loggingOutAll) return;
+    setLogoutAllError('');
+    setLogoutAllOpen(false);
+  }
+
+  async function handleConfirmLogoutAll() {
+    if (logoutAllLockRef.current || loggingOutAll) return;
+    logoutAllLockRef.current = true;
+    setLoggingOutAll(true);
+    setLogoutAllError('');
+
+    try {
+      if (typeof logoutAll !== 'function') {
+        throw new Error('Global logout service is unavailable.');
+      }
+      await logoutAll();
+      setLogoutAllOpen(false);
+      const notice = {
+        type: 'info',
+        message:
+          'You have been signed out from all devices. Please log in again.',
+      };
+      toast.success('Signed out from all devices.');
+      navigate('/login', {
+        replace: true,
+        state: { authNotice: notice },
+      });
+    } catch (error) {
+      const message =
+        error?.normalizedMessage ||
+        error?.message ||
+        'Unable to sign out from all devices right now.';
+      setLogoutAllError(message);
+      toast.error(message);
+    } finally {
+      setLoggingOutAll(false);
+      logoutAllLockRef.current = false;
+    }
+  }
+
+  return (event) => {
       const { value } = event.target;
       setProfileForm((prev) => ({ ...prev, [field]: value }));
       if (profileErrors[field]) {
@@ -188,7 +336,53 @@ export default function UserProfilePage() {
   }
 
   function handlePasswordFieldChange(field) {
-    return (event) => {
+    function handleOpenLogoutAllModal() {
+    setLogoutAllError('');
+    setLogoutAllOpen(true);
+  }
+
+  function handleCloseLogoutAllModal() {
+    if (loggingOutAll) return;
+    setLogoutAllError('');
+    setLogoutAllOpen(false);
+  }
+
+  async function handleConfirmLogoutAll() {
+    if (logoutAllLockRef.current || loggingOutAll) return;
+    logoutAllLockRef.current = true;
+    setLoggingOutAll(true);
+    setLogoutAllError('');
+
+    try {
+      if (typeof logoutAll !== 'function') {
+        throw new Error('Global logout service is unavailable.');
+      }
+      await logoutAll();
+      setLogoutAllOpen(false);
+      const notice = {
+        type: 'info',
+        message:
+          'You have been signed out from all devices. Please log in again.',
+      };
+      toast.success('Signed out from all devices.');
+      navigate('/login', {
+        replace: true,
+        state: { authNotice: notice },
+      });
+    } catch (error) {
+      const message =
+        error?.normalizedMessage ||
+        error?.message ||
+        'Unable to sign out from all devices right now.';
+      setLogoutAllError(message);
+      toast.error(message);
+    } finally {
+      setLoggingOutAll(false);
+      logoutAllLockRef.current = false;
+    }
+  }
+
+  return (event) => {
       const { value } = event.target;
       setPasswordForm((prev) => ({ ...prev, [field]: value }));
       if (passwordErrors[field]) {
@@ -225,10 +419,23 @@ export default function UserProfilePage() {
       setPasswordForm(INITIAL_PASSWORD_FORM);
       setPasswordErrors({});
 
+      const reauthNotice = {
+        type: 'success',
+        message:
+          'Password updated and active sessions signed out. Please log in with your new password.',
+      };
       const successMessage =
-        data?.message || 'Password updated successfully.';
+        data?.message
+          ? `${data.message} Please log in with your new password.`
+          : reauthNotice.message;
+
+      clearSession?.({ broadcast: true, notice: reauthNotice });
       setPasswordBanner({ type: 'success', text: successMessage });
       toast.success(successMessage);
+      navigate('/login', {
+        replace: true,
+        state: { authNotice: reauthNotice },
+      });
     } catch (error) {
       const fieldErrors = mapFieldErrors(error?.response?.data?.errors);
       if (Object.keys(fieldErrors).length > 0) {
@@ -240,6 +447,52 @@ export default function UserProfilePage() {
       toast.error(message);
     } finally {
       setSavingPassword(false);
+    }
+  }
+
+  function handleOpenLogoutAllModal() {
+    setLogoutAllError('');
+    setLogoutAllOpen(true);
+  }
+
+  function handleCloseLogoutAllModal() {
+    if (loggingOutAll) return;
+    setLogoutAllError('');
+    setLogoutAllOpen(false);
+  }
+
+  async function handleConfirmLogoutAll() {
+    if (logoutAllLockRef.current || loggingOutAll) return;
+    logoutAllLockRef.current = true;
+    setLoggingOutAll(true);
+    setLogoutAllError('');
+
+    try {
+      if (typeof logoutAll !== 'function') {
+        throw new Error('Global logout service is unavailable.');
+      }
+      await logoutAll();
+      setLogoutAllOpen(false);
+      const notice = {
+        type: 'info',
+        message:
+          'You have been signed out from all devices. Please log in again.',
+      };
+      toast.success('Signed out from all devices.');
+      navigate('/login', {
+        replace: true,
+        state: { authNotice: notice },
+      });
+    } catch (error) {
+      const message =
+        error?.normalizedMessage ||
+        error?.message ||
+        'Unable to sign out from all devices right now.';
+      setLogoutAllError(message);
+      toast.error(message);
+    } finally {
+      setLoggingOutAll(false);
+      logoutAllLockRef.current = false;
     }
   }
 
@@ -503,6 +756,82 @@ export default function UserProfilePage() {
           </form>
         </section>
       </div>
+
+      <section
+        aria-labelledby="session-security-heading"
+        className="bg-surface-card border border-outline rounded-md p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6"
+      >
+        <div className="flex flex-col gap-1.5 max-w-2xl">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+            <h2
+              id="session-security-heading"
+              className="font-headline text-headline-md uppercase text-on-surface"
+            >
+              Session Security
+            </h2>
+          </div>
+          <p className="font-body text-body-sm text-on-surface-muted">
+            Sign out from all browsers and devices where your FitZone account is
+            currently active. Use this if you logged in on a shared device.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="secondary"
+          icon={LogOut}
+          onClick={handleOpenLogoutAllModal}
+          className="shrink-0"
+        >
+          Log Out All Devices
+        </Button>
+      </section>
+
+      <DashboardModal
+        open={logoutAllOpen}
+        onClose={handleCloseLogoutAllModal}
+        title="Log Out All Devices"
+        subtitle="Revoke all active FitZone sessions across your devices."
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleCloseLogoutAllModal}
+              disabled={loggingOutAll}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              loading={loggingOutAll}
+              disabled={loggingOutAll}
+              onClick={handleConfirmLogoutAll}
+            >
+              Confirm Logout All
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <p className="font-body text-body-md text-on-surface-muted">
+            This will immediately end your current session as well as any active
+            sessions on your other phones, tablets, or browsers. You will be
+            redirected to the login page.
+          </p>
+          {logoutAllError ? (
+            <div
+              role="alert"
+              className="rounded border border-error/40 bg-error/15 px-4 py-3 font-body text-body-sm text-error"
+            >
+              {logoutAllError}
+            </div>
+          ) : null}
+        </div>
+      </DashboardModal>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Mail, MapPin, Navigation, Phone } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Container from '../../components/common/Container';
@@ -6,6 +6,9 @@ import SectionHeading from '../../components/common/SectionHeading';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
 import { CONTACT_DETAILS } from '../../data/publicData';
+import { contactService } from '../../services/contactService';
+
+const PHONE_REGEX = /^[+\d\s()-]{7,20}$/;
 
 const INITIAL_FORM = {
   fullName: '',
@@ -18,6 +21,7 @@ export default function ContactPage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   function handleChange(field) {
     return (event) => {
@@ -31,23 +35,40 @@ export default function ContactPage() {
 
   function validate() {
     const nextErrors = {};
-    if (!form.fullName.trim() || form.fullName.trim().length < 2) {
-      nextErrors.fullName = 'Please enter your full name.';
+    const trimmedName = form.fullName.trim();
+    const trimmedPhone = form.phone.trim();
+    const trimmedEmail = form.email.trim();
+    const trimmedMessage = form.message.trim();
+
+    if (trimmedName.length < 2) {
+      nextErrors.fullName = 'Please enter your full name (at least 2 characters).';
+    } else if (trimmedName.length > 80) {
+      nextErrors.fullName = 'Full name cannot exceed 80 characters.';
     }
-    if (!form.phone.trim() || form.phone.trim().length < 7) {
+
+    if (!PHONE_REGEX.test(trimmedPhone)) {
       nextErrors.phone = 'Please enter a valid phone number.';
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       nextErrors.email = 'Please enter a valid email address.';
     }
-    if (!form.message.trim() || form.message.trim().length < 10) {
+
+    if (trimmedMessage.length < 10) {
       nextErrors.message = 'Please enter a message (at least 10 characters).';
+    } else if (trimmedMessage.length > 2000) {
+      nextErrors.message = 'Message cannot exceed 2000 characters.';
     }
+
     return nextErrors;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
+    if (submitLockRef.current || submitting) {
+      return;
+    }
+
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -55,14 +76,42 @@ export default function ContactPage() {
       return;
     }
 
-    // Backend inquiry submission will be connected in a later phase
+    submitLockRef.current = true;
     setSubmitting(true);
-    setTimeout(() => {
-      setSubmitting(false);
+    try {
+      const data = await contactService.submitInquiry({
+        name: form.fullName.trim(),
+        phone: form.phone.trim(),
+        email: form.email.trim(),
+        message: form.message.trim(),
+      });
       setForm(INITIAL_FORM);
       setErrors({});
-      toast.success('Inquiry received! Our FitZone team will contact you shortly.');
-    }, 350);
+      toast.success(
+        data?.message ||
+          'Inquiry received! Our FitZone team will contact you shortly.'
+      );
+    } catch (error) {
+      const apiErrors = error?.response?.data?.errors;
+      if (Array.isArray(apiErrors) && apiErrors.length > 0) {
+        const mapped = {};
+        apiErrors.forEach((item) => {
+          if (!item?.field || !item?.message) return;
+          const targetField = item.field === 'name' ? 'fullName' : item.field;
+          if (!mapped[targetField]) {
+            mapped[targetField] = item.message;
+          }
+        });
+        setErrors(mapped);
+      }
+      toast.error(
+        error?.normalizedMessage ||
+          'Unable to submit your inquiry right now. Please try again.'
+      );
+    } finally {
+      submitLockRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (

@@ -1,12 +1,19 @@
-import mongoose from 'mongoose';
+import crypto from 'node:crypto';
+import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
+import { withUserMembershipLock } from '../utils/userMembershipLock.js';
 import { sanitizeUser, userRepository } from '../repositories/userRepository.js';
+import { refreshSessionRepository } from '../repositories/refreshSessionRepository.js';
 import { membershipRepository } from '../repositories/membershipRepository.js';
 import {
   paymentRepository,
   sanitizePaymentForClient,
 } from '../repositories/paymentRepository.js';
 import { planRepository } from '../repositories/planRepository.js';
+import {
+  contactRepository,
+  sanitizeInquiryForAdmin,
+} from '../repositories/contactRepository.js';
 import {
   MS_PER_DAY,
   deriveMembershipStatus,
@@ -32,8 +39,12 @@ export function createAdminService({
   membershipRepo = membershipRepository,
   paymentRepo = paymentRepository,
   planRepo = planRepository,
+  contactRepo = contactRepository,
+  refreshSessionRepo = refreshSessionRepository,
   membershipSvc = membershipService,
-  sessionStarter = () => mongoose.startSession(),
+  membershipLeaseMs = env.MEMBERSHIP_LOCK_LEASE_MS,
+  membershipLeaseWaitMs = env.MEMBERSHIP_LOCK_WAIT_MS,
+  planDeleteLeaseMs = env.PLAN_DELETE_LOCK_LEASE_MS,
   nowProvider = () => new Date(),
 } = {}) {
   return {
@@ -111,49 +122,60 @@ export function createAdminService({
         );
       }
 
-      const session = await sessionStarter();
-      try {
-        let updatedUser = null;
-
-        await session.withTransaction(async () => {
-          const target = await userRepo.findById(userId, { session });
-          if (!target) {
-            throw new AppError('User account not found.', 404);
-          }
-
-          if (
-            target.role === 'admin' &&
-            target.isActive &&
-            updates.isActive === false
-          ) {
-            const activeAdmins = await userRepo.countActiveAdmins({
-              session,
-            });
-            if (activeAdmins <= 1) {
-              throw new AppError(
-                'Cannot deactivate the last active admin account.',
-                409
-              );
-            }
-          }
-
-          const allowedUpdates = {};
-          if (updates.name !== undefined) allowedUpdates.name = updates.name;
-          if (updates.phone !== undefined) allowedUpdates.phone = updates.phone;
-          if (updates.isActive !== undefined) {
-            allowedUpdates.isActive = updates.isActive;
-          }
-
-          const updated = await userRepo.updateById(userId, allowedUpdates, {
-            session,
-          });
-          updatedUser = sanitizeUser(updated);
-        });
-
-        return updatedUser;
-      } finally {
-        await session.endSession();
+      const target = await userRepo.findById(userId);
+      if (!target) {
+        throw new AppError('User account not found.', 404);
       }
+
+      const isDeactivatingActiveAdmin =
+        target.role === 'admin' && target.isActive && updates.isActive === false;
+      if (isDeactivatingActiveAdmin) {
+        const activeAdmins = await userRepo.countActiveAdmins();
+        if (activeAdmins <= 1) {
+          throw new AppError(
+            'Cannot deactivate the last active admin account.',
+            409
+          );
+        }
+      }
+
+      const allowedUpdates = {};
+      if (updates.name !== undefined) allowedUpdates.name = updates.name;
+      if (updates.phone !== undefined) allowedUpdates.phone = updates.phone;
+      if (updates.isActive !== undefined) {
+        allowedUpdates.isActive = updates.isActive;
+      }
+
+      const updated = await userRepo.updateById(userId, allowedUpdates, {
+        ...(updates.isActive === false ? { incrementTokenVersion: true } : {}),
+      });
+      if (!updated) {
+        throw new AppError('User account not found.', 404);
+      }
+
+      if (isDeactivatingActiveAdmin) {
+        const remainingAdmins = await userRepo.countActiveAdmins();
+        if (remainingAdmins < 1) {
+          await userRepo.updateById(userId, { isActive: true });
+          throw new AppError(
+            'Cannot deactivate the last active admin account.',
+            409
+          );
+        }
+      }
+
+      if (
+        updates.isActive === false &&
+        refreshSessionRepo?.revokeAllSessionsForUser
+      ) {
+        await refreshSessionRepo.revokeAllSessionsForUser({
+          userId,
+          now: nowProvider(),
+          reason: 'admin_deactivated',
+        });
+      }
+
+      return sanitizeUser(updated);
     },
 
     async deleteUser(userId, actingAdmin) {
@@ -161,65 +183,101 @@ export function createAdminService({
         throw new AppError('You cannot delete your own admin account.', 403);
       }
 
-      const session = await sessionStarter();
-      try {
-        let result = null;
-
-        await session.withTransaction(async () => {
-          const target = await userRepo.findById(userId, { session });
-          if (!target) {
-            throw new AppError('User account not found.', 404);
-          }
-
-          if (target.role === 'admin' && target.isActive) {
-            const activeAdmins = await userRepo.countActiveAdmins({
-              session,
-            });
-            if (activeAdmins <= 1) {
-              throw new AppError(
-                'Cannot delete the last active admin account.',
-                409
-              );
-            }
-          }
-
-          const [hasMemberships, hasPayments, hasAuditActorRefs] =
-            await Promise.all([
-              membershipRepo.existsByUserId(userId, { session }),
-              paymentRepo.existsByUserId(userId, { session }),
-              membershipRepo.existsActorReferenceByUserId(userId, { session }),
-            ]);
-
-          if (hasMemberships || hasPayments || hasAuditActorRefs) {
-            const deactivated = await userRepo.updateById(
-              userId,
-              {
-                isActive: false,
-                resetPasswordToken: null,
-                resetPasswordExpires: null,
-              },
-              { session }
-            );
-            result = {
-              action: 'deactivated',
-              message:
-                'User has existing membership, payment, or audit history and was deactivated instead of permanently deleted.',
-              user: sanitizeUser(deactivated),
-            };
-          } else {
-            await userRepo.deleteById(userId, { session });
-            result = {
-              action: 'deleted',
-              message: 'User account permanently deleted.',
-              deletedUserId: userId,
-            };
-          }
-        });
-
-        return result;
-      } finally {
-        await session.endSession();
+      const target = await userRepo.findById(userId);
+      if (!target) {
+        throw new AppError('User account not found.', 404);
       }
+
+      const isActiveAdmin = target.role === 'admin' && target.isActive;
+      if (isActiveAdmin) {
+        const activeAdmins = await userRepo.countActiveAdmins();
+        if (activeAdmins <= 1) {
+          throw new AppError(
+            'Cannot delete the last active admin account.',
+            409
+          );
+        }
+      }
+
+      const [hasMemberships, hasPayments, hasAuditActorRefs, hasEnquiryRefs] =
+        await Promise.all([
+          membershipRepo.existsByUserId(userId),
+          paymentRepo.existsByUserId(userId),
+          membershipRepo.existsActorReferenceByUserId(userId),
+          contactRepo.existsResolvedByUserId(userId),
+        ]);
+
+      // Atomically freeze the account and bump tokenVersion first so no new
+      // tokens, sessions, payments, or memberships can be created concurrently.
+      const deactivated = await userRepo.updateById(
+        userId,
+        {
+          isActive: false,
+          resetPasswordToken: null,
+          resetPasswordExpires: null,
+        },
+        { incrementTokenVersion: true }
+      );
+      if (!deactivated) {
+        throw new AppError('User account not found.', 404);
+      }
+
+      if (isActiveAdmin) {
+        const remainingAdmins = await userRepo.countActiveAdmins();
+        if (remainingAdmins < 1) {
+          await userRepo.updateById(userId, { isActive: true });
+          throw new AppError(
+            'Cannot delete the last active admin account.',
+            409
+          );
+        }
+      }
+
+      let mustPreserveRecord =
+        hasMemberships || hasPayments || hasAuditActorRefs || hasEnquiryRefs;
+
+      if (!mustPreserveRecord) {
+        const [
+          lateMemberships,
+          latePayments,
+          lateAuditActorRefs,
+          lateEnquiryRefs,
+        ] = await Promise.all([
+          membershipRepo.existsByUserId(userId),
+          paymentRepo.existsByUserId(userId),
+          membershipRepo.existsActorReferenceByUserId(userId),
+          contactRepo.existsResolvedByUserId(userId),
+        ]);
+        mustPreserveRecord =
+          lateMemberships ||
+          latePayments ||
+          lateAuditActorRefs ||
+          lateEnquiryRefs;
+      }
+
+      if (refreshSessionRepo?.revokeAllSessionsForUser) {
+        await refreshSessionRepo.revokeAllSessionsForUser({
+          userId,
+          now: nowProvider(),
+          reason: 'admin_deactivated',
+        });
+      }
+
+      if (mustPreserveRecord) {
+        return {
+          action: 'deactivated',
+          message:
+            'User has existing membership, payment, or audit history and was deactivated instead of permanently deleted.',
+          user: sanitizeUser(deactivated),
+        };
+      }
+
+      await userRepo.deleteById(userId);
+      return {
+        action: 'deleted',
+        message: 'User account permanently deleted.',
+        deletedUserId: userId,
+      };
     },
 
     async listMemberships({ status = 'all', search = '', page = 1, limit = 10 }) {
@@ -257,70 +315,141 @@ export function createAdminService({
     },
 
     async grantMembership({ userId, planId, startDate = null, notes = '' }, actingAdmin) {
-      const now = nowProvider();
-      const session = await sessionStarter();
-      try {
-        let grantedResult = null;
+      const targetUser = await userRepo.findById(userId);
+      if (!targetUser) {
+        throw new AppError('User account not found.', 404);
+      }
+      if (!targetUser.isActive) {
+        throw new AppError(
+          'Cannot grant membership to a suspended user account.',
+          400
+        );
+      }
 
-        await session.withTransaction(async () => {
-          const targetUser = await userRepo.findById(userId, { session });
-          if (!targetUser) {
+      const initialPlan = await planRepo.findByIdIncludingInactive(planId);
+      if (!initialPlan) {
+        throw new AppError('Membership plan not found.', 404);
+      }
+      if (!initialPlan.isActive) {
+        throw new AppError(
+          'Cannot grant a disabled membership plan. Enable the plan first.',
+          400
+        );
+      }
+
+      const grantedResult = await withUserMembershipLock(
+        userId,
+        async () => {
+          const now = nowProvider();
+          const freshUser = await userRepo.findById(userId);
+          if (!freshUser) {
             throw new AppError('User account not found.', 404);
           }
-          if (!targetUser.isActive) {
+          if (!freshUser.isActive) {
             throw new AppError(
               'Cannot grant membership to a suspended user account.',
               400
             );
           }
 
-          const plan = await planRepo.findByIdIncludingInactive(planId, {
-            session,
-          });
-          if (!plan) {
-            throw new AppError('Membership plan not found.', 404);
-          }
-          if (!plan.isActive) {
+          const freshPlan =
+            typeof planRepo.findActiveById === 'function'
+              ? await planRepo.findActiveById(planId, { now })
+              : await planRepo.findByIdIncludingInactive(planId);
+          if (!freshPlan || !freshPlan.isActive) {
+            const existingPlan = await planRepo.findByIdIncludingInactive(planId);
+            if (!existingPlan) {
+              throw new AppError('Membership plan not found.', 404);
+            }
             throw new AppError(
               'Cannot grant a disabled membership plan. Enable the plan first.',
               400
             );
           }
 
-          grantedResult = await membershipSvc.activateOrExtendMembership({
+          const created = await membershipSvc.activateOrExtendMembership({
             userId,
-            plan,
+            plan: freshPlan,
             paymentId: null,
             now,
-            session,
             notes: notes || 'Manual admin membership grant',
             source: 'admin_grant',
             grantedBy: actingAdmin.id,
             auditActor: { id: actingAdmin.id, email: actingAdmin.email },
             requestedStartDate: startDate || null,
           });
-        });
 
-        return {
-          membership: grantedResult.membership,
-          isRenewal: grantedResult.isRenewal,
-        };
-      } finally {
-        await session.endSession();
-      }
+          // Post-create plan check closes race with concurrent freeze-then-delete
+          const planStillAvailable =
+            typeof planRepo.findActiveById === 'function'
+              ? await planRepo.findActiveById(planId, { now: nowProvider() })
+              : await planRepo.findByIdIncludingInactive(planId);
+          if (!planStillAvailable || !planStillAvailable.isActive) {
+            if (typeof membershipRepo.deleteById === 'function') {
+              await membershipRepo
+                .deleteById(created.membership.id)
+                .catch(() => {});
+            }
+            throw new AppError(
+              'Cannot grant a membership plan that is currently disabled or being deleted.',
+              409
+            );
+          }
+
+          return created;
+        },
+        {
+          userRepo,
+          leaseMs: membershipLeaseMs,
+          maxWaitMs: membershipLeaseWaitMs,
+          conflictStatusCode: 409,
+          nowProvider,
+        }
+      );
+
+      return {
+        membership: grantedResult.membership,
+        isRenewal: grantedResult.isRenewal,
+      };
     },
 
     async updateMembership(membershipId, payload, actingAdmin) {
-      const now = nowProvider();
-      const session = await sessionStarter();
-      try {
-        let updatedMembership = null;
+      const initial = await membershipRepo.findByIdPopulated(membershipId);
+      if (!initial) {
+        throw new AppError('Membership record not found.', 404);
+      }
 
-        await session.withTransaction(async () => {
-          const existing = await membershipRepo.findByIdPopulated(
-            membershipId,
-            { session }
+      const initialNow = nowProvider();
+      const initialDerivedStatus = deriveMembershipStatus(initial, initialNow);
+      const initialIsRazorpay =
+        initial.source === 'razorpay' || Boolean(initial.paymentId);
+      if (initialIsRazorpay) {
+        if (
+          payload.extendDays !== undefined ||
+          payload.endDate !== undefined
+        ) {
+          throw new AppError(
+            'Razorpay-verified memberships cannot be extended directly. Issue a separate manual admin grant instead.',
+            409
           );
+        }
+        if (
+          payload.status === 'active' &&
+          (initialDerivedStatus === 'cancelled' ||
+            initialDerivedStatus === 'expired')
+        ) {
+          throw new AppError(
+            'Cancelled or expired Razorpay-verified memberships cannot be reactivated directly. Issue a separate manual admin grant instead.',
+            409
+          );
+        }
+      }
+
+      return withUserMembershipLock(
+        initial.userId,
+        async () => {
+          const now = nowProvider();
+          const existing = await membershipRepo.findByIdPopulated(membershipId);
           if (!existing) {
             throw new AppError('Membership record not found.', 404);
           }
@@ -400,8 +529,7 @@ export function createAdminService({
               payload.status === 'active')
           ) {
             const userMemberships = await membershipRepo.findAllByUserId(
-              existing.userId,
-              { session }
+              existing.userId
             );
             const overlapping = userMemberships.find(
               (other) =>
@@ -460,15 +588,68 @@ export function createAdminService({
             membershipId,
             updates,
             auditEntry,
-            { session }
+            {
+              expectedState: {
+                status: existing.status,
+                endDate: existing.endDate,
+                updatedAt: existing.updatedAt,
+              },
+            }
           );
-          updatedMembership = formatMembershipRecord(saved, now);
-        });
 
-        return updatedMembership;
-      } finally {
-        await session.endSession();
-      }
+          if (!saved) {
+            throw new AppError(
+              'Membership record was modified concurrently. Please refresh and try again.',
+              409
+            );
+          }
+
+          if (
+            nextStatus === 'active' &&
+            nextEndDate > now &&
+            (payload.extendDays !== undefined ||
+              payload.endDate !== undefined ||
+              payload.status === 'active')
+          ) {
+            const membershipsAfter = await membershipRepo.findAllByUserId(
+              existing.userId
+            );
+            const postOverlap = membershipsAfter.find(
+              (other) =>
+                other.id !== existing.id &&
+                other.status !== 'cancelled' &&
+                startDate < new Date(other.endDate) &&
+                new Date(other.startDate) < nextEndDate
+            );
+            if (postOverlap) {
+              await membershipRepo
+                .updateByIdWithAudit(
+                  membershipId,
+                  {
+                    endDate: currentEndDate,
+                    status: existing.status,
+                    autoDerivedExpiry: existing.autoDerivedExpiry,
+                  },
+                  null
+                )
+                .catch(() => {});
+              throw new AppError(
+                'Membership update would overlap an existing active or queued membership period. Extend the latest queued membership or issue a new renewal grant instead.',
+                409
+              );
+            }
+          }
+
+          return formatMembershipRecord(saved, now);
+        },
+        {
+          userRepo,
+          leaseMs: membershipLeaseMs,
+          maxWaitMs: membershipLeaseWaitMs,
+          conflictStatusCode: 409,
+          nowProvider,
+        }
+      );
     },
 
     async listPayments({
@@ -566,47 +747,152 @@ export function createAdminService({
         }
       }
 
-      return planRepo.updatePlanById(planId, updates);
+      const updated = await planRepo.updatePlanById(planId, updates, {
+        now: nowProvider(),
+      });
+      if (!updated) {
+        const stillExists = await planRepo.findByIdIncludingInactive(planId);
+        if (stillExists) {
+          throw new AppError(
+            'Membership plan deletion is currently in progress. Please retry shortly.',
+            409
+          );
+        }
+        throw new AppError('Membership plan not found.', 404);
+      }
+      return updated;
     },
 
     async deletePlan(planId) {
-      const session = await sessionStarter();
+      const lockId = crypto.randomUUID();
+      const now = nowProvider();
+      const leaseExpiresAt = new Date(now.getTime() + planDeleteLeaseMs);
+
+      const claimed = await planRepo.claimPlanForDeletion(planId, {
+        lockId,
+        now,
+        leaseExpiresAt,
+      });
+
+      if (!claimed) {
+        const existing = await planRepo.findByIdIncludingInactive(planId);
+        if (!existing) {
+          throw new AppError('Membership plan not found.', 404);
+        }
+        throw new AppError(
+          'Membership plan deletion is already in progress. Please retry shortly.',
+          409
+        );
+      }
+
+      let restored = false;
       try {
-        let deletedResult = null;
+        const [hasMemberships, hasPayments] = await Promise.all([
+          membershipRepo.existsByPlanId(planId),
+          paymentRepo.existsByPlanId(planId),
+        ]);
 
-        await session.withTransaction(async () => {
-          const existing = await planRepo.findByIdIncludingInactive(planId, {
-            session,
+        if (hasMemberships || hasPayments) {
+          await planRepo.restorePlanAfterDeletionAbort(planId, {
+            lockId,
+            previousIsActive: claimed.previousIsActive,
           });
-          if (!existing) {
-            throw new AppError('Membership plan not found.', 404);
-          }
+          restored = true;
+          throw new AppError(
+            'Cannot delete a plan referenced by existing memberships or payments. Disable it instead.',
+            409
+          );
+        }
 
-          const [hasMemberships, hasPayments] = await Promise.all([
-            membershipRepo.existsByPlanId(planId, { session }),
-            paymentRepo.existsByPlanId(planId, { session }),
-          ]);
+        const deleted = await planRepo.deleteFrozenPlanById(planId, { lockId });
+        if (!deleted) {
+          throw new AppError(
+            'Membership plan state changed concurrently during deletion. Please retry.',
+            409
+          );
+        }
 
-          if (hasMemberships || hasPayments) {
-            throw new AppError(
-              'Cannot delete a plan referenced by existing memberships or payments. Disable it instead.',
-              409
-            );
-          }
-
-          await planRepo.deletePlanById(planId, { session });
-          deletedResult = {
-            deletedPlanId: planId,
-            message: 'Membership plan deleted successfully.',
-          };
-        });
-
-        return deletedResult;
+        restored = true;
+        return {
+          deletedPlanId: planId,
+          message: 'Membership plan deleted successfully.',
+        };
       } finally {
-        await session.endSession();
+        if (!restored) {
+          await planRepo
+            .restorePlanAfterDeletionAbort(planId, {
+              lockId,
+              previousIsActive: claimed.previousIsActive,
+            })
+            .catch(() => {});
+        }
       }
     },
-  };
-}
+
+      async listEnquiries({
+        status = 'all',
+        notificationStatus = 'all',
+        search = '',
+        page = 1,
+        limit = 10,
+      } = {}) {
+        const { docs, total, summary } = await contactRepo.findAdminPaginated({
+          status,
+          notificationStatus,
+          search,
+          page,
+          limit,
+        });
+
+        return {
+          enquiries: docs,
+          summary,
+          pagination: buildPagination(page, limit, total),
+        };
+      },
+
+      async getEnquiryById(enquiryId) {
+        const record = await contactRepo.findByIdPopulated(enquiryId);
+        if (!record) {
+          throw new AppError('Contact inquiry not found.', 404);
+        }
+        return sanitizeInquiryForAdmin(record);
+      },
+
+      async updateEnquiry(enquiryId, updates, actorAdmin) {
+        const existing = await contactRepo.findByIdPopulated(enquiryId);
+        if (!existing) {
+          throw new AppError('Contact inquiry not found.', 404);
+        }
+
+        const fieldsToSet = {};
+        if (updates.adminNote !== undefined) {
+          fieldsToSet.adminNote = updates.adminNote;
+        }
+
+        if (updates.status !== undefined) {
+          fieldsToSet.status = updates.status;
+          if (updates.status === 'resolved') {
+            fieldsToSet.resolvedBy = actorAdmin?.id || null;
+            fieldsToSet.resolvedByEmail = actorAdmin?.email || '';
+            fieldsToSet.resolvedAt = nowProvider();
+          } else if (
+            updates.status === 'new' ||
+            updates.status === 'in_progress'
+          ) {
+            fieldsToSet.resolvedBy = null;
+            fieldsToSet.resolvedByEmail = '';
+            fieldsToSet.resolvedAt = null;
+          }
+        }
+
+        const updated = await contactRepo.updateAdminById(enquiryId, fieldsToSet);
+        if (!updated) {
+          throw new AppError('Contact inquiry not found.', 404);
+        }
+        return sanitizeInquiryForAdmin(updated);
+      },
+    };
+  }
 
 export const adminService = createAdminService();

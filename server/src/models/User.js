@@ -39,12 +39,27 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: [0, 'Token version cannot be negative.'],
+    },
     resetPasswordToken: {
       type: String,
       default: null,
       select: false,
     },
     resetPasswordExpires: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    membershipLockId: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    membershipLockExpiresAt: {
       type: Date,
       default: null,
       select: false,

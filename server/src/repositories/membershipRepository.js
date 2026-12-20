@@ -103,6 +103,25 @@ export const membershipRepository = {
     return normalizeMembershipDoc(doc);
   },
 
+  async findByPaymentId(paymentId, { session = null } = {}) {
+    if (!paymentId || !mongoose.Types.ObjectId.isValid(paymentId)) return null;
+    const query = Membership.findOne({ paymentId })
+      .populate('planId')
+      .populate('userId', 'name email phone role isActive')
+      .populate('grantedBy', 'name email role isActive');
+    if (session) {
+      query.session(session);
+    }
+    const doc = await query.lean();
+    return normalizeMembershipDoc(doc);
+  },
+
+  async deleteById(id) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
+    const doc = await Membership.findByIdAndDelete(id).lean();
+    return normalizeMembershipDoc(doc);
+  },
+
   async findAllByUserId(userId, { session = null } = {}) {
     if (!userId || !mongoose.Types.ObjectId.isValid(userId)) return [];
     const query = Membership.find({ userId })
@@ -215,13 +234,30 @@ export const membershipRepository = {
     return normalizeMembershipDoc(doc);
   },
 
-  async updateByIdWithAudit(id, updates, auditEntry, { session = null } = {}) {
+  async updateByIdWithAudit(
+    id,
+    updates,
+    auditEntry,
+    { session = null, expectedState = null } = {}
+  ) {
     if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
+    const filter = { _id: id };
+    if (expectedState) {
+      if (expectedState.status !== undefined) {
+        filter.status = expectedState.status;
+      }
+      if (expectedState.endDate !== undefined) {
+        filter.endDate = new Date(expectedState.endDate);
+      }
+      if (expectedState.updatedAt !== undefined) {
+        filter.updatedAt = new Date(expectedState.updatedAt);
+      }
+    }
     const updateQuery = {
       ...(Object.keys(updates).length > 0 ? { $set: updates } : {}),
       ...(auditEntry ? { $push: { auditTrail: auditEntry } } : {}),
     };
-    const query = Membership.findByIdAndUpdate(id, updateQuery, {
+    const query = Membership.findOneAndUpdate(filter, updateQuery, {
       returnDocument: 'after',
       runValidators: true,
       ...(session ? { session } : {}),

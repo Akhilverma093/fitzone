@@ -121,14 +121,14 @@ describe(
       });
 
       adminToken = jwt.sign(
-        { sub: adminUser.id, role: 'admin' },
+        { sub: adminUser.id, role: 'admin', tv: 0 },
         process.env.JWT_SECRET,
-        { expiresIn: '1h' }
+        { expiresIn: '1h', algorithm: 'HS256' }
       );
       member1Token = jwt.sign(
-        { sub: member1.id, role: 'user' },
+        { sub: member1.id, role: 'user', tv: 0 },
         process.env.JWT_SECRET,
-        { expiresIn: '1h' }
+        { expiresIn: '1h', algorithm: 'HS256' }
       );
     });
 
@@ -142,9 +142,9 @@ describe(
 
     it('enforces 401/403 RBAC across all admin endpoints and rejects forged role claims', async () => {
       const forgedAdminClaimToken = jwt.sign(
-        { sub: member1.id, role: 'admin' },
+        { sub: member1.id, role: 'admin', tv: 0 },
         process.env.JWT_SECRET,
-        { expiresIn: '1h' }
+        { expiresIn: '1h', algorithm: 'HS256' }
       );
 
       const protectedRoutes = [
@@ -364,9 +364,9 @@ describe(
         isActive: true,
       });
       const secondAdminToken = jwt.sign(
-        { sub: secondAdmin.id, role: 'admin' },
+        { sub: secondAdmin.id, role: 'admin', tv: 0 },
         process.env.JWT_SECRET,
-        { expiresIn: '1h' }
+        { expiresIn: '1h', algorithm: 'HS256' }
       );
       // Suspend adminUser cleanly while secondAdmin is active
       const suspendFirstAdmin = await apiRequest(`/api/admin/users/${adminUser.id}`, {
@@ -710,16 +710,8 @@ describe(
     });
 
     it('creates and deletes an unreferenced plan cleanly and protects the last active admin', async () => {
-      const fakeSession = {
-        async withTransaction(fn) {
-          return fn();
-        },
-        async endSession() {},
-      };
-
       const storedPlans = new Map();
       const isolatedAdminService = createAdminService({
-        sessionStarter: async () => fakeSession,
         userRepo: {
           findById: async (id) =>
             id === 'only-admin'
@@ -739,13 +731,29 @@ describe(
               (p) => p.name === name || p.slug === slug
             ) || null,
           createPlan: async (payload) => {
-            const plan = { id: 'plan-new-1', ...payload };
+            const plan = { id: 'plan-new-1', deleteLockId: null, ...payload };
             storedPlans.set(plan.id, plan);
             return plan;
           },
           findByIdIncludingInactive: async (id) => storedPlans.get(id) || null,
-          deletePlanById: async (id) => {
+          claimPlanForDeletion: async (id, { lockId }) => {
+            const plan = storedPlans.get(id);
+            if (!plan || plan.deleteLockId) return null;
+            const prev = Boolean(plan.isActive);
+            plan.isActive = false;
+            plan.deleteLockId = lockId;
+            return { plan, previousIsActive: prev };
+          },
+          restorePlanAfterDeletionAbort: async (id, { lockId, previousIsActive }) => {
+            const plan = storedPlans.get(id);
+            if (!plan || plan.deleteLockId !== lockId) return null;
+            plan.isActive = Boolean(previousIsActive);
+            plan.deleteLockId = null;
+            return plan;
+          },
+          deleteFrozenPlanById: async (id, { lockId }) => {
             const existing = storedPlans.get(id) || null;
+            if (!existing || existing.deleteLockId !== lockId) return null;
             storedPlans.delete(id);
             return existing;
           },
@@ -970,9 +978,9 @@ describe(
         isActive: true,
       });
       const secondToken = jwt.sign(
-        { sub: secondAdmin.id, role: 'admin' },
+        { sub: secondAdmin.id, role: 'admin', tv: 0 },
         process.env.JWT_SECRET,
-        { expiresIn: '1h' }
+        { expiresIn: '1h', algorithm: 'HS256' }
       );
 
       // Secondary admin has 0 memberships and 0 payments, but grants a membership to member1
@@ -1016,60 +1024,75 @@ describe(
       });
       assert.equal(mismatchUpdate.status, 400);
 
-      // Verify deletePlan passes the same session to every repo operation inside its transaction
-      const seenSessions = [];
-      let txSessionRef = null;
-      const planTxService = createAdminService({
-        sessionStarter: async () => {
-          txSessionRef = {
-            id: 'tx-plan-session',
-            async withTransaction(fn) {
-              return fn();
-            },
-            async endSession() {},
-          };
-          return txSessionRef;
-        },
+      // Verify freeze-then-delete blocks concurrent modifications and restores previous state if referenced
+      const freezeEvents = [];
+      let lockState = { isActive: true, deleteLockId: null };
+      const freezePlanService = createAdminService({
         planRepo: {
-          findByIdIncludingInactive: async (id, opts) => {
-            seenSessions.push(['findPlan', opts?.session]);
-            return { id, slug: 'monthly', name: 'M' };
+          findByIdIncludingInactive: async (id) => ({
+            id,
+            slug: 'monthly',
+            name: 'M',
+            isActive: lockState.isActive,
+          }),
+          claimPlanForDeletion: async (id, { lockId }) => {
+            freezeEvents.push('claim');
+            const prev = lockState.isActive;
+            lockState = { isActive: false, deleteLockId: lockId };
+            return {
+              plan: { id, slug: 'monthly', name: 'M', isActive: false },
+              previousIsActive: prev,
+            };
           },
-          deletePlanById: async () => {
+          restorePlanAfterDeletionAbort: async (
+            id,
+            { lockId, previousIsActive }
+          ) => {
+            freezeEvents.push('restore');
+            assert.equal(lockState.deleteLockId, lockId);
+            lockState = { isActive: previousIsActive, deleteLockId: null };
+            return { id, isActive: previousIsActive };
+          },
+          deleteFrozenPlanById: async () => {
             throw new Error('Should not delete when concurrent reference exists');
           },
         },
         membershipRepo: {
-          existsByPlanId: async (_id, opts) => {
-            seenSessions.push(['existsMembership', opts?.session]);
+          existsByPlanId: async () => {
+            freezeEvents.push('existsMembership');
+            assert.equal(lockState.isActive, false);
             return true;
           },
         },
         paymentRepo: {
-          existsByPlanId: async (_id, opts) => {
-            seenSessions.push(['existsPayment', opts?.session]);
+          existsByPlanId: async () => {
+            freezeEvents.push('existsPayment');
             return false;
           },
         },
       });
 
       await assert.rejects(
-        () => planTxService.deletePlan('6b1fbd4d256daddf88f8b11e'),
+        () => freezePlanService.deletePlan('6b1fbd4d256daddf88f8b11e'),
         (err) => err.statusCode === 409
       );
-      assert.equal(seenSessions.length, 3);
-      for (const [, sess] of seenSessions) {
-        assert.equal(sess, txSessionRef);
-      }
+      assert.deepEqual(freezeEvents, [
+        'claim',
+        'existsMembership',
+        'existsPayment',
+        'restore',
+      ]);
+      assert.equal(lockState.isActive, true);
+      assert.equal(lockState.deleteLockId, null);
 
-      // Real MongoDB transaction rollback test: write a user update inside a transaction and abort on failure
-      const rollbackAdminService = createAdminService({
-        userRepo: {
-          ...userRepository,
-          updateById: async (id, updates, opts) => {
-            await userRepository.updateById(id, updates, opts);
-            // Force failure AFTER DB write inside the active MongoDB transaction to verify rollback
-            throw Object.assign(new Error('Simulated mid-transaction failure'), {
+      // M0 single-document atomic user deactivation: works without multi-document
+      // transactions, and partial session-cleanup failure still leaves user deactivated
+      // and tokenVersion incremented so old tokens cannot continue authenticating.
+      const beforeTv = (await userRepository.findById(member1.id)).tokenVersion;
+      const m0DeactivateService = createAdminService({
+        refreshSessionRepo: {
+          revokeAllSessionsForUser: async () => {
+            throw Object.assign(new Error('Simulated session cleanup failure'), {
               statusCode: 500,
             });
           },
@@ -1078,17 +1101,25 @@ describe(
 
       await assert.rejects(
         () =>
-          rollbackAdminService.updateUser(
+          m0DeactivateService.updateUser(
             member1.id,
-            { name: 'SHOULD_ROLL_BACK', isActive: false },
+            { isActive: false },
             adminUser
           ),
-        /Simulated mid-transaction failure/
+        /Simulated session cleanup failure/
       );
 
-      const memberAfterRollback = await userRepository.findById(member1.id);
-      assert.equal(memberAfterRollback.name, 'Aarav Sharma');
-      assert.equal(memberAfterRollback.isActive, true);
+      const memberAfterDeactivate = await userRepository.findById(member1.id);
+      assert.equal(memberAfterDeactivate.isActive, false);
+      assert.equal(memberAfterDeactivate.tokenVersion, beforeTv + 1);
+
+      // Restore member1 active state cleanly via M0 updateUser
+      const restoredMember = await m0DeactivateService.updateUser(
+        member1.id,
+        { isActive: true },
+        adminUser
+      );
+      assert.equal(restoredMember.isActive, true);
     });
 
     it('handles mixed ISO timestamp and date-only payment date filters and rejects invalid date inputs', async () => {

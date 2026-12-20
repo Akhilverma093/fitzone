@@ -8,6 +8,7 @@
     "start": "node src/server.js",
     "seed": "node src/seeds/seedDatabase.js",
     "migrate:phase7": "node src/seeds/migratePhase7Indexes.js",
+    "migrate:m0": "node src/seeds/migrateM0Indexes.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },
   "dependencies": {
@@ -19,8 +20,8 @@
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.13.4",
-    "nodemailer": "^6.9.16",
+    "nodemailer": "^10.6.8",
     "razorpay": "^2.9.8",
-    "zod": "^3.24.1"
+    "zod": "^4.6.7"
   }
 }

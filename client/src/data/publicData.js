@@ -321,7 +321,7 @@ export const TESTIMONIALS = [
 export const CONTACT_DETAILS = {
   address: 'NIT Hamirpur (NITH), Hamirpur, Himachal Pradesh 177005',
   phone: '+91 88108 64858',
-  email: 'adminfitzone123@gmail.com',
+  email: 'adminfitzone234@gmail.com',
   coordinates: '31.7054° N, 76.5286° E',
   landmark: 'Near NIT Hamirpur (NITH) Campus',
   parkingBadge: 'Parking Available',

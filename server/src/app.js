@@ -9,32 +9,45 @@ import membershipRoutes from './routes/membershipRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import userRoutes from './routes/userRoutes.js';
+import contactRoutes from './routes/contactRoutes.js';
 import { paymentController } from './controllers/paymentController.js';
 import { protect } from './middlewares/authMiddleware.js';
 import { requireRole } from './middlewares/roleMiddleware.js';
+import {
+  parseAllowedOrigins,
+  parseStrictOriginHeader,
+} from './middlewares/csrfMiddleware.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorMiddleware.js';
+import { AppError } from './utils/AppError.js';
 
 const app = express();
 
+app.set('trust proxy', env.TRUST_PROXY);
+
 app.use(helmet());
 
-const allowedOrigins = env.CLIENT_URL.split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const allowedOrigins = parseAllowedOrigins(env.CLIENT_URL);
 
-app.use(
-  cors({
+export function createCorsOptions(originsList = allowedOrigins) {
+  return {
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (origin === undefined) {
         return callback(null, true);
       }
-      return callback(new Error('CORS policy: Origin not allowed.'));
+      const normalized = parseStrictOriginHeader(origin);
+      if (normalized && originsList.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(new AppError('CORS policy: Origin not allowed.', 403));
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-  })
-);
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
+    optionsSuccessStatus: 204,
+  };
+}
+
+app.use(cors(createCorsOptions(allowedOrigins)));
 
 // Mount raw-body Razorpay webhook route BEFORE global express.json()
 app.post(
@@ -65,6 +78,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/plans', planRoutes);
 app.use('/api/memberships', membershipRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/contact', contactRoutes);
 
 app.get('/api/protected-check', protect, (req, res) => {
   res.status(200).json({

@@ -11,7 +11,7 @@ export const planQuerySchema = z.object({
 
 export const planIdParamSchema = z.object({
   id: z
-    .string({ required_error: 'Plan identifier is required.' })
+    .string({ error: 'Plan identifier is required.' })
     .trim()
     .refine(
       (val) => mongoose.Types.ObjectId.isValid(val),

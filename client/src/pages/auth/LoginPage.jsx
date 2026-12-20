@@ -19,11 +19,18 @@ import {
 } from '../../utils/authRedirect';
 
 export default function LoginPage() {
-  const { login, isAuthenticated, user, loading: authLoading } = useAuth();
+  const {
+    login,
+    isAuthenticated,
+    user,
+    loading: authLoading,
+    sessionNotice,
+  } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const selectedPlan = searchParams.get('plan');
+  const activeNotice = location.state?.authNotice || sessionNotice || null;
 
   const [form, setForm] = useState({
     email: '',
@@ -114,6 +121,19 @@ export default function LoginPage() {
         as="h1"
         size="lg"
       />
+
+      {activeNotice?.message ? (
+        <div
+          role={activeNotice.type === 'error' ? 'alert' : 'status'}
+          className={
+            activeNotice.type === 'error'
+              ? 'rounded border border-error/40 bg-error/15 px-4 py-3 font-body text-body-sm text-error'
+              : 'rounded border border-primary/40 bg-primary-container px-4 py-3 font-body text-body-sm text-on-primary-container'
+          }
+        >
+          {activeNotice.message}
+        </div>
+      ) : null}
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <Input

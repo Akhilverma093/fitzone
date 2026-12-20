@@ -121,6 +121,20 @@ describe('Signup Plan Redirect Utility', () => {
       }),
       '/dashboard'
     );
+    assert.equal(
+      resolveLoginRedirectTarget({
+        fromLocation: { pathname: '/dashboard', search: '' },
+        userRole: 'admin',
+      }),
+      '/admin'
+    );
+    assert.equal(
+      resolveLoginRedirectTarget({
+        fromLocation: { pathname: '/admin/enquiries', search: '?status=new' },
+        userRole: 'admin',
+      }),
+      '/admin/enquiries?status=new'
+    );
   });
 
   it('preserves valid ?plan= slug when switching between /signup and /login', () => {

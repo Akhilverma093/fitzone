@@ -11,8 +11,22 @@ export const authService = {
     return data;
   },
 
+  async refresh() {
+    const { data } = await api.post('/auth/refresh', {}, {
+      skipAuthRefresh: true,
+    });
+    return data;
+  },
+
   async logout() {
-    const { data } = await api.post('/auth/logout');
+    const { data } = await api.post('/auth/logout', {}, {
+      skipAuthRefresh: true,
+    });
+    return data;
+  },
+
+  async logoutAll() {
+    const { data } = await api.post('/auth/logout-all', {});
     return data;
   },
 
@@ -27,7 +41,10 @@ export const authService = {
   },
 
   async resetPassword(token, payload) {
-    const { data } = await api.post(`/auth/reset-password/${encodeURIComponent(token)}`, payload);
+    const { data } = await api.post(
+      `/auth/reset-password/${encodeURIComponent(token)}`,
+      payload
+    );
     return data;
   },
 };

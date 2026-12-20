@@ -4,14 +4,14 @@ import { z } from 'zod';
 export const createOrderSchema = z
   .object({
     planId: z
-      .string({ required_error: 'Plan identifier is required.' })
+      .string({ error: 'Plan identifier is required.' })
       .trim()
       .refine(
         (val) => mongoose.Types.ObjectId.isValid(val),
         'Invalid plan identifier format.'
       ),
     idempotencyKey: z
-      .string({ required_error: 'Idempotency key is required.' })
+      .string({ error: 'Idempotency key is required.' })
       .trim()
       .uuid('Idempotency key must be a valid UUID.'),
   })
@@ -20,15 +20,15 @@ export const createOrderSchema = z
 export const verifyPaymentSchema = z
   .object({
     razorpay_order_id: z
-      .string({ required_error: 'Razorpay order ID is required.' })
+      .string({ error: 'Razorpay order ID is required.' })
       .trim()
       .min(1, 'Razorpay order ID is required.'),
     razorpay_payment_id: z
-      .string({ required_error: 'Razorpay payment ID is required.' })
+      .string({ error: 'Razorpay payment ID is required.' })
       .trim()
       .min(1, 'Razorpay payment ID is required.'),
     razorpay_signature: z
-      .string({ required_error: 'Razorpay signature is required.' })
+      .string({ error: 'Razorpay signature is required.' })
       .trim()
       .min(1, 'Razorpay signature is required.'),
   })
@@ -37,7 +37,7 @@ export const verifyPaymentSchema = z
 export const reportFailureSchema = z
   .object({
     razorpay_order_id: z
-      .string({ required_error: 'Razorpay order ID is required.' })
+      .string({ error: 'Razorpay order ID is required.' })
       .trim()
       .min(1, 'Razorpay order ID is required.'),
     reason: z.string().trim().max(300).optional().default(''),

@@ -103,6 +103,42 @@ const STATUS_STYLES = {
     wrapper: 'bg-surface-secondary border-outline text-on-surface-muted',
     dot: 'bg-on-surface-muted',
   },
+  new: {
+    label: 'New Enquiry',
+    shortLabel: 'New',
+    wrapper: 'bg-warning/15 border-warning/40 text-warning',
+    dot: 'bg-warning',
+  },
+  in_progress: {
+    label: 'In Progress',
+    shortLabel: 'In Progress',
+    wrapper: 'bg-primary-container/60 border-primary/30 text-on-primary-container',
+    dot: 'bg-primary',
+  },
+  resolved: {
+    label: 'Resolved',
+    shortLabel: 'Resolved',
+    wrapper: 'bg-primary-container border-primary/40 text-on-primary-container',
+    dot: 'bg-primary',
+  },
+  archived: {
+    label: 'Archived',
+    shortLabel: 'Archived',
+    wrapper: 'bg-surface-secondary border-outline text-on-surface-muted',
+    dot: 'bg-on-surface-muted',
+  },
+  sent: {
+    label: 'Email Sent',
+    shortLabel: 'Sent',
+    wrapper: 'bg-primary-container border-primary/40 text-on-primary-container',
+    dot: 'bg-primary',
+  },
+  dev_fallback: {
+    label: 'Dev Fallback',
+    shortLabel: 'Dev Mode',
+    wrapper: 'bg-surface-secondary border-outline text-on-surface-muted',
+    dot: 'bg-on-surface-muted',
+  },
 };
 
 export default function StatusBadge({

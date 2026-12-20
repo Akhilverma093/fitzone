@@ -5,8 +5,15 @@ import { escapeRegex } from '../utils/regex.js';
 function normalizeUserDoc(doc) {
   if (!doc) return null;
   const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+  const tokenVersion =
+    typeof plain.tokenVersion === 'number' &&
+    Number.isInteger(plain.tokenVersion) &&
+    plain.tokenVersion >= 0
+      ? plain.tokenVersion
+      : 0;
   return {
     ...plain,
+    tokenVersion,
     id: String(plain._id || plain.id),
   };
 }
@@ -69,19 +76,32 @@ export const userRepository = {
     return normalizeUserDoc(doc);
   },
 
-  async create({ name, email, phone = '', passwordHash, role = 'user', isActive = true }) {
-    const created = await User.create({
+  async create(
+    { name, email, phone = '', passwordHash, role = 'user', isActive = true },
+    { session = null } = {}
+  ) {
+    const payload = {
       name: name.trim(),
       email: email.trim().toLowerCase(),
       phone: phone.trim(),
       passwordHash,
       role,
       isActive,
-    });
+    };
+    const created = session
+      ? (await User.create([payload], { session }))[0]
+      : await User.create(payload);
     return normalizeUserDoc(created);
   },
 
-  async updateById(id, updates, { session = null } = {}) {
+  async updateById(
+    id,
+    updates,
+    { session = null, incrementTokenVersion = false } = {}
+  ) {
+    if (incrementTokenVersion) {
+      return userRepository.incrementTokenVersion(id, updates, { session });
+    }
     if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
     const query = User.findByIdAndUpdate(
       id,
@@ -94,6 +114,98 @@ export const userRepository = {
     ).select('+passwordHash +resetPasswordToken +resetPasswordExpires');
     const doc = await query.lean();
     return normalizeUserDoc(doc);
+  },
+
+  async incrementTokenVersion(id, extraUpdates = {}, { session = null } = {}) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
+    const setFields =
+      extraUpdates && Object.keys(extraUpdates).length > 0
+        ? extraUpdates
+        : null;
+    const updateSpec = {
+      $inc: { tokenVersion: 1 },
+      ...(setFields ? { $set: setFields } : {}),
+    };
+    const options = {
+      returnDocument: 'after',
+      runValidators: true,
+      ...(session ? { session } : {}),
+    };
+
+    try {
+      const doc = await User.findByIdAndUpdate(id, updateSpec, options)
+        .select('+passwordHash +resetPasswordToken +resetPasswordExpires')
+        .lean();
+      return normalizeUserDoc(doc);
+    } catch (err) {
+      // Fallback for legacy documents that explicitly stored tokenVersion: null
+      if (err?.code === 14) {
+        const doc = await User.findOneAndUpdate(
+          { _id: id, tokenVersion: null },
+          { $set: { ...(setFields || {}), tokenVersion: 1 } },
+          options
+        )
+          .select('+passwordHash +resetPasswordToken +resetPasswordExpires')
+          .lean();
+        return normalizeUserDoc(doc);
+      }
+      throw err;
+    }
+  },
+
+  async consumeResetTokenAndUpdatePassword({
+    userId,
+    tokenHash,
+    passwordHash,
+    now = new Date(),
+    session = null,
+  }) {
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId) || !tokenHash) {
+      return null;
+    }
+
+    const filter = {
+      _id: userId,
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: { $gt: now },
+      isActive: true,
+    };
+    const updateFields = {
+      passwordHash,
+      resetPasswordToken: null,
+      resetPasswordExpires: null,
+    };
+    const options = {
+      returnDocument: 'after',
+      runValidators: true,
+      ...(session ? { session } : {}),
+    };
+
+    try {
+      const doc = await User.findOneAndUpdate(
+        filter,
+        {
+          $inc: { tokenVersion: 1 },
+          $set: updateFields,
+        },
+        options
+      )
+        .select('+passwordHash +resetPasswordToken +resetPasswordExpires')
+        .lean();
+      return normalizeUserDoc(doc);
+    } catch (err) {
+      if (err?.code === 14) {
+        const doc = await User.findOneAndUpdate(
+          { ...filter, tokenVersion: null },
+          { $set: { ...updateFields, tokenVersion: 1 } },
+          options
+        )
+          .select('+passwordHash +resetPasswordToken +resetPasswordExpires')
+          .lean();
+        return normalizeUserDoc(doc);
+      }
+      throw err;
+    }
   },
 
   async findAdminPaginated({
@@ -188,6 +300,55 @@ export const userRepository = {
       query.session(session);
     }
     return query.lean();
+  },
+
+  async acquireMembershipLease({
+    userId,
+    lockId,
+    now = new Date(),
+    leaseExpiresAt,
+  }) {
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId) || !lockId) {
+      return null;
+    }
+    const doc = await User.findOneAndUpdate(
+      {
+        _id: userId,
+        $or: [
+          { membershipLockId: null },
+          { membershipLockId: { $exists: false } },
+          { membershipLockExpiresAt: { $lte: now } },
+        ],
+      },
+      {
+        $set: {
+          membershipLockId: lockId,
+          membershipLockExpiresAt: leaseExpiresAt,
+        },
+      },
+      { returnDocument: 'after' }
+    ).lean();
+    return normalizeUserDoc(doc);
+  },
+
+  async renewMembershipLease({ userId, lockId, leaseExpiresAt }) {
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId) || !lockId) {
+      return { modifiedCount: 0 };
+    }
+    return User.updateOne(
+      { _id: userId, membershipLockId: lockId },
+      { $set: { membershipLockExpiresAt: leaseExpiresAt } }
+    );
+  },
+
+  async releaseMembershipLease({ userId, lockId }) {
+    if (!userId || !mongoose.Types.ObjectId.isValid(userId) || !lockId) {
+      return { modifiedCount: 0 };
+    }
+    return User.updateOne(
+      { _id: userId, membershipLockId: lockId },
+      { $set: { membershipLockId: null, membershipLockExpiresAt: null } }
+    );
   },
 
   async deleteByEmails(emails = []) {

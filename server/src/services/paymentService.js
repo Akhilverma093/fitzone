@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import {
   getRazorpayClient,
@@ -12,6 +11,8 @@ import {
 } from '../repositories/paymentRepository.js';
 import { webhookEventRepository } from '../repositories/webhookEventRepository.js';
 import { membershipRepository } from '../repositories/membershipRepository.js';
+import { userRepository } from '../repositories/userRepository.js';
+import { withUserMembershipLock } from '../utils/userMembershipLock.js';
 import {
   formatMembershipRecord,
   membershipService,
@@ -102,6 +103,14 @@ export function createPaymentService({
   requestTimeoutMs = env.RAZORPAY_REQUEST_TIMEOUT_MS,
   leaseMs = env.RESERVATION_LEASE_MS,
   heartbeatMs = env.LEASE_HEARTBEAT_INTERVAL_MS,
+  membershipLeaseMs = env.MEMBERSHIP_LOCK_LEASE_MS,
+  membershipLeaseWaitMs = env.MEMBERSHIP_LOCK_WAIT_MS,
+  planRepo = planRepository,
+  paymentRepo = paymentRepository,
+  membershipRepo = membershipRepository,
+  webhookRepo = webhookEventRepository,
+  membershipSvc = membershipService,
+  userRepo = userRepository,
   nowProvider = () => new Date(),
   nodeEnvProvider = () => env.NODE_ENV,
   enableInFlightSingleFlight = true,
@@ -320,7 +329,7 @@ export function createPaymentService({
   }
 
   async function executeCreateOrder({ user, planId, idempotencyKey }) {
-    const plan = await planRepository.findActiveById(planId);
+    const plan = await planRepo.findActiveById(planId, { now: nowProvider() });
     if (!plan) {
       throw new AppError('Selected membership plan was not found.', 404);
     }
@@ -330,7 +339,7 @@ export function createPaymentService({
       throw new AppError('Plan price is invalid for online payment.', 400);
     }
 
-    const existing = await paymentRepository.findByUserIdAndIdempotencyKey(
+    const existing = await paymentRepo.findByUserIdAndIdempotencyKey(
       user.id,
       idempotencyKey
     );
@@ -352,7 +361,7 @@ export function createPaymentService({
 
     let reservation;
     try {
-      reservation = await paymentRepository.createReservation({
+      reservation = await paymentRepo.createReservation({
         userId: user.id,
         planId: plan.id,
         receipt,
@@ -368,7 +377,7 @@ export function createPaymentService({
     } catch (err) {
       if (err?.code === 11000) {
         const concurrentExisting =
-          await paymentRepository.findByUserIdAndIdempotencyKey(
+          await paymentRepo.findByUserIdAndIdempotencyKey(
             user.id,
             idempotencyKey
           );
@@ -381,6 +390,21 @@ export function createPaymentService({
         }
       }
       throw err;
+    }
+
+    // Re-verify plan was not frozen/deleted concurrently before creating an external Razorpay order
+    const stillActivePlan = await planRepo.findActiveById(planId, {
+      now: nowProvider(),
+    });
+    if (!stillActivePlan) {
+      await paymentRepo
+        .deleteUnconfirmedReservation({ id: reservation.id, lockId: lockToken })
+        .catch(() => {});
+      throw createHttpError(
+        'Selected membership plan is no longer available.',
+        409,
+        { code: 'PLAN_UNAVAILABLE' }
+      );
     }
 
     let rzpOrder;
@@ -519,11 +543,70 @@ export function createPaymentService({
     if (payment.planSnapshot?.durationDays) {
       return payment.planSnapshot.durationDays;
     }
-    const plan = await planRepository.findByIdIncludingInactive(payment.planId);
+    const plan = await planRepo.findByIdIncludingInactive(payment.planId);
     if (!plan) {
       throw new AppError('Referenced membership plan no longer exists.', 404);
     }
     return plan.durationDays;
+  }
+
+  async function ensureMembershipForPaidPayment(payment, now) {
+    let membershipRecord = null;
+
+    if (payment.membershipId) {
+      membershipRecord = await membershipRepo.findById(payment.membershipId);
+    }
+
+    if (!membershipRecord) {
+      membershipRecord = await membershipRepo.findByPaymentId(payment.id);
+    }
+
+    if (!membershipRecord) {
+      const durationDays = await resolveDurationDays(payment);
+      try {
+        const activation = await membershipSvc.activateOrExtendMembership({
+          userId: payment.userId,
+          plan: { id: payment.planId, durationDays },
+          paymentId: payment.id,
+          now,
+        });
+        membershipRecord = activation.membership;
+      } catch (err) {
+        if (err?.code === 11000) {
+          const concurrentMembership = await membershipRepo.findByPaymentId(
+            payment.id
+          );
+          if (concurrentMembership) {
+            membershipRecord = concurrentMembership;
+          } else {
+            throw err;
+          }
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    let linkedPayment = payment;
+    if (String(payment.membershipId || '') !== String(membershipRecord.id)) {
+      linkedPayment = await paymentRepo.attachMembershipId({
+        paymentId: payment.id,
+        membershipId: membershipRecord.id,
+      });
+    }
+
+    if (!linkedPayment?.membershipId) {
+      throw createHttpError(
+        'Failed to link activated membership to settled payment.',
+        500,
+        { code: 'MEMBERSHIP_LINK_INCOMPLETE' }
+      );
+    }
+
+    return {
+      linkedPayment,
+      membership: formatMembershipRecord(membershipRecord, now),
+    };
   }
 
   async function settleVerifiedPayment({
@@ -534,134 +617,128 @@ export function createPaymentService({
     paymentMethod = '',
     webhookEvent = null,
   }) {
-    const session = await mongoose.startSession();
-    try {
-      let settlementResult = null;
+    const initialPayment = await paymentRepo.findByOrderId(razorpayOrderId);
+    if (!initialPayment) {
+      throw new AppError('Payment order record not found.', 404);
+    }
 
-      await session.withTransaction(async () => {
-        const now = nowProvider();
+    if (
+      initialPayment.status === 'paid' &&
+      initialPayment.razorpayPaymentId &&
+      initialPayment.razorpayPaymentId !== razorpayPaymentId
+    ) {
+      throw new AppError(
+        'Order is already settled under a different Razorpay payment ID.',
+        409
+      );
+    }
 
+    if (initialPayment.status === 'paid' && initialPayment.membershipId) {
+      const existingMembership = await membershipRepo.findById(
+        initialPayment.membershipId
+      );
+      if (existingMembership) {
         if (webhookEvent) {
           try {
-            await webhookEventRepository.recordEvent(webhookEvent, { session });
+            await webhookRepo.recordEvent(webhookEvent);
           } catch (err) {
             if (err?.code === 11000) {
-              settlementResult = {
+              return {
                 duplicate: true,
                 alreadyProcessed: true,
                 activated: false,
               };
-              return;
             }
             throw err;
           }
         }
+        return {
+          alreadyProcessed: true,
+          activated: true,
+          payment: sanitizePaymentForClient(initialPayment),
+          membership: formatMembershipRecord(existingMembership, nowProvider()),
+        };
+      }
+    }
 
-        const transitioned = await paymentRepository.transitionToPaidAtomic(
-          {
-            razorpayOrderId,
-            razorpayPaymentId,
-            razorpaySignature,
-            verifiedVia,
-            paymentMethod,
-            paidAt: now,
-          },
-          { session }
-        );
+    const settlementResult = await withUserMembershipLock(
+      initialPayment.userId,
+      async () => {
+        const now = nowProvider();
+        const transitioned = await paymentRepo.transitionToPaidAtomic({
+          razorpayOrderId,
+          razorpayPaymentId,
+          razorpaySignature,
+          verifiedVia,
+          paymentMethod,
+          paidAt: now,
+        });
 
-        if (!transitioned) {
-          const existing = await paymentRepository.findByOrderId(
-            razorpayOrderId,
-            { session }
-          );
+        let alreadyProcessed = false;
+        let targetPayment = transitioned;
+
+        if (!targetPayment) {
+          const existing = await paymentRepo.findByOrderId(razorpayOrderId);
           if (!existing) {
             throw new AppError('Payment order record not found.', 404);
           }
 
-          if (existing.status === 'paid') {
-            if (
-              existing.razorpayPaymentId &&
-              existing.razorpayPaymentId !== razorpayPaymentId
-            ) {
-              throw new AppError(
-                'Order is already settled under a different Razorpay payment ID.',
-                409
-              );
-            }
-
-            if (existing.membershipId) {
-              const existingMembership = await membershipRepository.findById(
-                existing.membershipId,
-                { session }
-              );
-              settlementResult = {
-                alreadyProcessed: true,
-                activated: true,
-                payment: sanitizePaymentForClient(existing),
-                membership: existingMembership
-                  ? formatMembershipRecord(existingMembership, now)
-                  : null,
-              };
-              return;
-            }
-
-            const durationDays = await resolveDurationDays(existing);
-            const activation =
-              await membershipService.activateOrExtendMembership({
-                userId: existing.userId,
-                plan: { id: existing.planId, durationDays },
-                paymentId: existing.id,
-                now,
-                session,
-              });
-            const linked = await paymentRepository.attachMembershipId(
-              { paymentId: existing.id, membershipId: activation.membership.id },
-              { session }
+          if (existing.status !== 'paid') {
+            throw new AppError(
+              `Payment cannot be settled from status "${existing.status}".`,
+              409
             );
-            settlementResult = {
-              alreadyProcessed: true,
-              activated: true,
-              payment: sanitizePaymentForClient(linked),
-              membership: activation.membership,
-            };
-            return;
           }
 
-          throw new AppError(
-            `Payment cannot be settled from status "${existing.status}".`,
-            409
-          );
+          if (
+            existing.razorpayPaymentId &&
+            existing.razorpayPaymentId !== razorpayPaymentId
+          ) {
+            throw new AppError(
+              'Order is already settled under a different Razorpay payment ID.',
+              409
+            );
+          }
+
+          alreadyProcessed = true;
+          targetPayment = existing;
         }
 
-        const durationDays = await resolveDurationDays(transitioned);
-        const activation = await membershipService.activateOrExtendMembership({
-          userId: transitioned.userId,
-          plan: { id: transitioned.planId, durationDays },
-          paymentId: transitioned.id,
-          now,
-          session,
-        });
+        const { linkedPayment, membership } =
+          await ensureMembershipForPaidPayment(targetPayment, now);
 
-        const linkedPayment = await paymentRepository.attachMembershipId(
-          {
-            paymentId: transitioned.id,
-            membershipId: activation.membership.id,
-          },
-          { session }
-        );
-
-        settlementResult = {
-          alreadyProcessed: false,
+        return {
+          alreadyProcessed,
           activated: true,
           payment: sanitizePaymentForClient(linkedPayment),
-          membership: activation.membership,
+          membership,
         };
-      });
+      },
+      {
+        userRepo,
+        leaseMs: membershipLeaseMs,
+        maxWaitMs: membershipLeaseWaitMs,
+        conflictStatusCode: 503,
+        nowProvider,
+      }
+    );
 
-      return settlementResult;
-    } finally {
-      await session.endSession();
+    if (webhookEvent) {
+      try {
+        await webhookRepo.recordEvent(webhookEvent);
+      } catch (err) {
+        if (err?.code === 11000) {
+          return {
+            duplicate: true,
+            alreadyProcessed: true,
+            activated: false,
+          };
+        }
+        throw err;
+      }
     }
+
+    return settlementResult;
   }
 
   return {
@@ -728,19 +805,19 @@ export function createPaymentService({
             409
           );
         }
-        const existingMembership = await membershipRepository.findById(
+        const existingMembership = await membershipRepo.findById(
           payment.membershipId
         );
-        return {
-          statusCode: 200,
-          alreadyProcessed: true,
-          activated: true,
-          message: 'Payment already verified and membership active.',
-          payment: sanitizePaymentForClient(payment),
-          membership: existingMembership
-            ? formatMembershipRecord(existingMembership, nowProvider())
-            : null,
-        };
+        if (existingMembership) {
+          return {
+            statusCode: 200,
+            alreadyProcessed: true,
+            activated: true,
+            message: 'Payment already verified and membership active.',
+            payment: sanitizePaymentForClient(payment),
+            membership: formatMembershipRecord(existingMembership, nowProvider()),
+          };
+        }
       }
 
       // Fetch authoritative payment & order status from Razorpay outside transaction
@@ -875,7 +952,7 @@ export function createPaymentService({
         throw new AppError('Missing x-razorpay-event-id header.', 400);
       }
 
-      const alreadyRecorded = await webhookEventRepository.findByEventId(
+      const alreadyRecorded = await webhookRepo.findByEventId(
         trimmedEventId
       );
       if (alreadyRecorded) {
@@ -975,7 +1052,7 @@ export function createPaymentService({
             orderEntity: payload?.payload?.order?.entity || null,
           });
         if (!payment) {
-          await webhookEventRepository
+          await webhookRepo
             .recordEvent({
               eventId: trimmedEventId,
               eventType,
@@ -1056,7 +1133,7 @@ export function createPaymentService({
           orderEntity,
         });
         if (!payment) {
-          await webhookEventRepository
+          await webhookRepo
             .recordEvent({
               eventId: trimmedEventId,
               eventType,
@@ -1136,51 +1213,33 @@ export function createPaymentService({
 
         if (orderId) {
           await resolveOrRecoverPaymentForWebhook({ orderId }).catch(() => {});
-        }
-
-        const session = await mongoose.startSession();
-        let duplicate = false;
-        try {
-          await session.withTransaction(async () => {
-            try {
-              await webhookEventRepository.recordEvent(
-                {
-                  eventId: trimmedEventId,
-                  eventType,
-                  razorpayOrderId: orderId || '',
-                  razorpayPaymentId: paymentId,
-                  status: 'processed',
-                },
-                { session }
-              );
-            } catch (err) {
-              if (err?.code === 11000) {
-                duplicate = true;
-                return;
-              }
-              throw err;
-            }
-
-            if (orderId) {
-              await paymentRepository.transitionPendingToFailed(
-                {
-                  razorpayOrderId: orderId,
-                  failureReason: reason,
-                  razorpayPaymentId: paymentId || undefined,
-                },
-                { session }
-              );
-            }
+          await paymentRepo.transitionPendingToFailed({
+            razorpayOrderId: orderId,
+            failureReason: reason,
+            razorpayPaymentId: paymentId || undefined,
           });
-        } finally {
-          await session.endSession();
         }
 
-        return duplicate ? { duplicate: true, handled: true } : { handled: true };
+        try {
+          await webhookRepo.recordEvent({
+            eventId: trimmedEventId,
+            eventType,
+            razorpayOrderId: orderId || '',
+            razorpayPaymentId: paymentId,
+            status: 'processed',
+          });
+        } catch (err) {
+          if (err?.code === 11000) {
+            return { duplicate: true, handled: true };
+          }
+          throw err;
+        }
+
+        return { handled: true };
       }
 
       try {
-        await webhookEventRepository.recordEvent({
+        await webhookRepo.recordEvent({
           eventId: trimmedEventId,
           eventType,
           status: 'ignored',
@@ -1193,6 +1252,110 @@ export function createPaymentService({
       }
 
       return { handled: true, ignored: true };
+    },
+
+    async recoverPaidPaymentMembership(paymentOrOrderId) {
+      const payment =
+        (await paymentRepo.findById(paymentOrOrderId)) ||
+        (await paymentRepo.findByOrderId(paymentOrOrderId));
+      if (!payment) {
+        throw new AppError('Payment record not found.', 404);
+      }
+      if (payment.status !== 'paid') {
+        throw new AppError(
+          'Only paid payments can recover membership activation.',
+          409
+        );
+      }
+
+      return withUserMembershipLock(
+        payment.userId,
+        async () => {
+          const fresh = await paymentRepo.findById(payment.id);
+          const { linkedPayment, membership } =
+            await ensureMembershipForPaidPayment(fresh, nowProvider());
+          return {
+            recovered: !fresh.membershipId,
+            payment: sanitizePaymentForClient(linkedPayment),
+            membership,
+          };
+        },
+        {
+          userRepo,
+          leaseMs: membershipLeaseMs,
+          maxWaitMs: membershipLeaseWaitMs,
+          conflictStatusCode: 503,
+          nowProvider,
+        }
+      );
+    },
+
+    async recoverUnlinkedPaidPayments({ limit = 25 } = {}) {
+      const unlinked = await paymentRepo.findPaidWithoutMembership({ limit });
+      const recovered = [];
+      const failures = [];
+      let skippedCount = 0;
+
+      for (const item of unlinked) {
+        try {
+          const outcome = await withUserMembershipLock(
+            item.userId,
+            async () => {
+              const fresh = await paymentRepo.findById(item.id);
+              if (!fresh || fresh.status !== 'paid') {
+                return { status: 'skipped' };
+              }
+              if (fresh.membershipId) {
+                const existingMembership = await membershipRepo.findById(
+                  fresh.membershipId
+                );
+                if (existingMembership) {
+                  return { status: 'skipped' };
+                }
+              }
+
+              const { linkedPayment, membership } =
+                await ensureMembershipForPaidPayment(fresh, nowProvider());
+              return {
+                status: 'recovered',
+                paymentId: linkedPayment.id,
+                membershipId: membership.id,
+              };
+            },
+            {
+              userRepo,
+              leaseMs: membershipLeaseMs,
+              maxWaitMs: membershipLeaseWaitMs,
+              conflictStatusCode: 503,
+              nowProvider,
+            }
+          );
+
+          if (outcome?.status === 'recovered') {
+            recovered.push({
+              paymentId: outcome.paymentId,
+              membershipId: outcome.membershipId,
+            });
+          } else {
+            skippedCount += 1;
+          }
+        } catch (err) {
+          failures.push({
+            paymentId: String(item.id || item._id || ''),
+            orderId: item.razorpayOrderId || '',
+            error: err?.message || 'Unknown recovery error',
+          });
+        }
+      }
+
+      return {
+        scanned: unlinked.length,
+        recoveredCount: recovered.length,
+        skippedCount,
+        failedCount: failures.length,
+        recovered,
+        failures,
+      };
     },
 
     async getUserPaymentHistory(userId, { page = 1, limit = 10 } = {}) {

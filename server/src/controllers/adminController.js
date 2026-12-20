@@ -185,6 +185,47 @@ export function createAdminController(service = adminService) {
         next(error);
       }
     },
+
+    async listEnquiries(req, res, next) {
+      try {
+        const result = await service.listEnquiries(req.validatedQuery);
+        res.status(200).json({
+          success: true,
+          ...result,
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async getEnquiryById(req, res, next) {
+      try {
+        const enquiry = await service.getEnquiryById(req.validatedParams.id);
+        res.status(200).json({
+          success: true,
+          enquiry,
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
+
+    async updateEnquiry(req, res, next) {
+      try {
+        const enquiry = await service.updateEnquiry(
+          req.validatedParams.id,
+          req.validatedBody,
+          req.user
+        );
+        res.status(200).json({
+          success: true,
+          message: 'Contact inquiry updated successfully.',
+          enquiry,
+        });
+      } catch (error) {
+        next(error);
+      }
+    },
   };
 }
 

@@ -60,6 +60,16 @@ const planSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    deleteLockId: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    deleteLockExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
   },
   {
     timestamps: true,

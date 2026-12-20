@@ -22,16 +22,31 @@ export function normalizePlanDoc(doc) {
 }
 
 export const planRepository = {
-  async findActivePlans() {
-    const docs = await Plan.find({ isActive: true })
+  async findActivePlans(now = new Date()) {
+    const docs = await Plan.find({
+      isActive: true,
+      $or: [
+        { deleteLockId: null },
+        { deleteLockId: { $exists: false } },
+        { deleteLockExpiresAt: { $lte: now } },
+      ],
+    })
       .sort({ durationMonths: 1 })
       .lean();
     return docs.map(normalizePlanDoc);
   },
 
-  async findActiveById(id) {
+  async findActiveById(id, { now = new Date() } = {}) {
     if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await Plan.findOne({ _id: id, isActive: true }).lean();
+    const doc = await Plan.findOne({
+      _id: id,
+      isActive: true,
+      $or: [
+        { deleteLockId: null },
+        { deleteLockId: { $exists: false } },
+        { deleteLockExpiresAt: { $lte: now } },
+      ],
+    }).lean();
     return normalizePlanDoc(doc);
   },
 
@@ -82,13 +97,78 @@ export const planRepository = {
     return normalizePlanDoc(doc);
   },
 
-  async updatePlanById(id, updates) {
+  async updatePlanById(id, updates, { now = new Date() } = {}) {
     if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await Plan.findByIdAndUpdate(
-      id,
+    const doc = await Plan.findOneAndUpdate(
+      {
+        _id: id,
+        $or: [
+          { deleteLockId: null },
+          { deleteLockId: { $exists: false } },
+          { deleteLockExpiresAt: { $lte: now } },
+        ],
+      },
       { $set: updates },
       { returnDocument: 'after', runValidators: true }
     ).lean();
+    return normalizePlanDoc(doc);
+  },
+
+  async claimPlanForDeletion(
+    id,
+    { lockId, now = new Date(), leaseExpiresAt } = {}
+  ) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id) || !lockId) return null;
+    const beforeDoc = await Plan.findOneAndUpdate(
+      {
+        _id: id,
+        $or: [
+          { deleteLockId: null },
+          { deleteLockId: { $exists: false } },
+          { deleteLockExpiresAt: { $lte: now } },
+        ],
+      },
+      {
+        $set: {
+          isActive: false,
+          deleteLockId: lockId,
+          deleteLockExpiresAt: leaseExpiresAt,
+        },
+      },
+      { returnDocument: 'before' }
+    ).lean();
+    if (!beforeDoc) return null;
+    return {
+      plan: normalizePlanDoc(beforeDoc),
+      previousIsActive: Boolean(beforeDoc.isActive),
+    };
+  },
+
+  async restorePlanAfterDeletionAbort(
+    id,
+    { lockId, previousIsActive } = {}
+  ) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id) || !lockId) return null;
+    const doc = await Plan.findOneAndUpdate(
+      { _id: id, deleteLockId: lockId },
+      {
+        $set: {
+          isActive: Boolean(previousIsActive),
+          deleteLockId: null,
+          deleteLockExpiresAt: null,
+        },
+      },
+      { returnDocument: 'after' }
+    ).lean();
+    return normalizePlanDoc(doc);
+  },
+
+  async deleteFrozenPlanById(id, { lockId } = {}) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id) || !lockId) return null;
+    const doc = await Plan.findOneAndDelete({
+      _id: id,
+      deleteLockId: lockId,
+    }).lean();
     return normalizePlanDoc(doc);
   },
 

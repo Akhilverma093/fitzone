@@ -53,6 +53,12 @@ async function loadProfileTestBundle() {
             export function Outlet() {
               return React.createElement('div', { 'data-outlet': 'true' });
             }
+            export const navigateCalls = [];
+            export function useNavigate() {
+              return (to, options) => {
+                navigateCalls.push({ to, options });
+              };
+            }
           `,
           loader: 'js',
         }));
@@ -639,7 +645,10 @@ describe('Phase 9 Subtask 9.2 UserProfilePage Behavior, Layout & Error Handling'
       assert.equal(findInput(tree, 'newPassword').props.value, '');
       assert.equal(findInput(tree, 'confirmPassword').props.value, '');
       assert.match(textContent(tree), /Password updated successfully/i);
-      assert.equal(toastCalls.success.at(-1), 'Password updated successfully.');
+      assert.match(
+        toastCalls.success.at(-1),
+        /Password updated successfully/i
+      );
     } finally {
       api.defaults.adapter = originalAdapter;
       AuthContext._currentValue = null;

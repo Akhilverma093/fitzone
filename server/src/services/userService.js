@@ -1,7 +1,8 @@
 import bcrypt from 'bcrypt';
 import { env } from '../config/env.js';
 import { sanitizeUser, userRepository } from '../repositories/userRepository.js';
-import { AppError } from '../utils/appError.js';
+import { refreshSessionRepository } from '../repositories/refreshSessionRepository.js';
+import { AppError } from '../utils/AppError.js';
 
 /**
  * Customer self-service profile and password business logic.
@@ -66,7 +67,8 @@ export const userService = {
     }
 
     const passwordHash = await bcrypt.hash(newPassword, env.BCRYPT_ROUNDS);
-    const updated = await userRepository.updateById(userId, {
+    const now = new Date();
+    const updated = await userRepository.incrementTokenVersion(userId, {
       passwordHash,
       resetPasswordToken: null,
       resetPasswordExpires: null,
@@ -75,6 +77,12 @@ export const userService = {
     if (!updated) {
       throw new AppError('User account not found.', 404);
     }
+
+    await refreshSessionRepository.revokeAllSessionsForUser({
+      userId,
+      now,
+      reason: 'password_change',
+    });
 
     return {
       message: 'Password updated successfully.',

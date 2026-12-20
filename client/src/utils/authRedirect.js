@@ -109,6 +109,10 @@ export function resolveSignupRedirectTarget({ planParam, fromLocation, userRole 
  * otherwise preserves valid `?plan=<slug>` or falls back to `/admin` or `/dashboard`.
  */
 export function resolveLoginRedirectTarget({ fromLocation, planParam, userRole } = {}) {
+  if (userRole === 'admin') {
+    return resolveSignupRedirectTarget({ fromLocation, planParam, userRole });
+  }
+
   const safeFrom = extractSafeInternalRedirect(fromLocation, { userRole });
   if (safeFrom) {
     return safeFrom;

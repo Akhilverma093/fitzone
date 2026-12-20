@@ -3,11 +3,10 @@ import { useAuth } from '../../hooks/useAuth';
 import Loading from '../ui/Loading';
 
 /**
- * Route protection foundation.
- * Phase 4 will wire real JWT verification and persisted session restoration.
+ * Route protection guard handling session hydration and expired-session redirects.
  */
 export default function ProtectedRoute() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, sessionNotice } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -15,7 +14,16 @@ export default function ProtectedRoute() {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{
+          from: location,
+          ...(sessionNotice ? { authNotice: sessionNotice } : {}),
+        }}
+        replace
+      />
+    );
   }
 
   return <Outlet />;

@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, Lock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import SectionHeading from '../../components/common/SectionHeading';
 import Input from '../../components/ui/Input';
 import Button from '../../components/ui/Button';
+import { AuthContext } from '../../context/AuthContext';
 import { authService } from '../../services/authService';
 
 export default function ResetPasswordPage() {
   const { token: paramToken } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const auth = useContext(AuthContext);
 
   const token = paramToken || searchParams.get('token') || '';
 
@@ -83,8 +85,14 @@ export default function ResetPasswordPage() {
       const data = await authService.resetPassword(token, {
         password: form.password,
       });
+      const notice = {
+        type: 'success',
+        message:
+          'Password reset successful and active sessions signed out. Please log in with your new password.',
+      };
+      auth?.clearSession?.({ broadcast: true, notice });
       toast.success(data.message || 'Password updated successfully.');
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true, state: { authNotice: notice } });
     } catch (error) {
       toast.error(error?.normalizedMessage || 'Invalid or expired reset link.');
     } finally {

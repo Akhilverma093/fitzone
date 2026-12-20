@@ -17,12 +17,12 @@ export const updateUserProfileSchema = z
 export const changePasswordSchema = z
   .object({
     currentPassword: z
-      .string({ required_error: 'Current password is required.' })
+      .string({ error: 'Current password is required.' })
       .min(1, 'Current password is required.')
       .max(72, 'Password cannot exceed 72 characters.'),
     newPassword: passwordField,
     confirmPassword: z
-      .string({ required_error: 'Password confirmation is required.' })
+      .string({ error: 'Password confirmation is required.' })
       .min(1, 'Password confirmation is required.')
       .max(72, 'Password cannot exceed 72 characters.'),
   })

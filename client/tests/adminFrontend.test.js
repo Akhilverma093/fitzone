@@ -55,6 +55,9 @@ async function loadAdminBundle() {
             export function NavLink({ to, children, className }) {
               return React.createElement('a', { href: to, className: typeof className === 'function' ? className({ isActive: false }) : className }, children);
             }
+            export function useLocation() {
+              return { pathname: '/admin/users', search: '', hash: '', state: null };
+            }
           `,
           loader: 'js',
         }));

@@ -112,3 +112,21 @@ cd fitzone3
    npm run dev
    ```
    The API runs at `http://localhost:5000` (health check: `GET /api/health`).
+
+---
+
+## Configuration Reference (M0 Leases & Payment Recovery)
+
+FitZone uses single-document atomic leases and scheduled forward recovery so authentication, memberships, plan deletion, and Razorpay settlement work safely on MongoDB Atlas M0 without multi-document transactions. All variables below are optional in `server/.env` and fall back to safe defaults:
+
+| Variable | Default | Description |
+|---|---|---|
+| `PAYMENT_RECOVERY_INTERVAL_MS` | `90000` | Periodic sweep interval for recovering paid payments missing linked memberships (clamped to `60000`–`120000` ms). |
+| `MEMBERSHIP_LOCK_LEASE_MS` | `15000` | Lease TTL (ms) on the `User` document for serializing membership grants, updates, and payment settlement. |
+| `MEMBERSHIP_LOCK_WAIT_MS` | `5000` | Maximum wait time (ms) before contending membership requests fail with a retryable conflict. |
+| `PLAN_DELETE_LOCK_LEASE_MS` | `15000` | Lease TTL (ms) for plan freeze-then-delete reference checks. |
+| `RESERVATION_LEASE_MS` | `45000` | Lease TTL (ms) for in-flight Razorpay order reservations. |
+| `LEASE_HEARTBEAT_INTERVAL_MS` | `15000` | Renewal heartbeat interval (ms) while awaiting Razorpay order creation. |
+| `RAZORPAY_REQUEST_TIMEOUT_MS` | `15000` | Server-side timeout (ms) for Razorpay API requests. |
+
+To preflight or verify database indexes safely before deployment, run `npm run migrate:m0 -- --dry-run` (or `npm run migrate:m0` to apply) inside `server/`.

@@ -187,3 +187,24 @@ export function validatePaymentDateRange({ from = '', to = '' }) {
   }
   return '';
 }
+
+const VALID_ENQUIRY_STATUSES = new Set([
+  'new',
+  'in_progress',
+  'resolved',
+  'archived',
+]);
+
+export function validateEnquiryUpdateForm({
+  status = 'new',
+  adminNote = '',
+} = {}) {
+  const errors = {};
+  if (!VALID_ENQUIRY_STATUSES.has(status)) {
+    errors.status = 'Please select a valid enquiry status.';
+  }
+  if (String(adminNote || '').trim().length > 500) {
+    errors.adminNote = 'Admin note cannot exceed 500 characters.';
+  }
+  return errors;
+}

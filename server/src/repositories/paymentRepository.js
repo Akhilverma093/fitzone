@@ -380,8 +380,15 @@ export const paymentRepository = {
   },
 
   async attachMembershipId({ paymentId, membershipId }, { session = null } = {}) {
-    const query = Payment.findByIdAndUpdate(
-      paymentId,
+    const query = Payment.findOneAndUpdate(
+      {
+        _id: paymentId,
+        $or: [
+          { membershipId: null },
+          { membershipId: { $exists: false } },
+          { membershipId },
+        ],
+      },
       { $set: { membershipId } },
       {
         returnDocument: 'after',
@@ -392,6 +399,32 @@ export const paymentRepository = {
       .populate('membershipId');
     const doc = await query.lean();
     return normalizePaymentDoc(doc);
+  },
+
+  async deleteUnconfirmedReservation({ id, lockId }) {
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) return { deletedCount: 0 };
+    return Payment.deleteOne({
+      _id: id,
+      reservationStatus: 'creating',
+      ...(lockId ? { reservationLockId: lockId } : {}),
+      $or: [
+        { razorpayOrderId: { $exists: false } },
+        { razorpayOrderId: null },
+        { razorpayOrderId: '' },
+      ],
+    });
+  },
+
+  async findPaidWithoutMembership({ limit = 50 } = {}) {
+    const docs = await Payment.find({
+      status: 'paid',
+      $or: [{ membershipId: null }, { membershipId: { $exists: false } }],
+    })
+      .sort({ paidAt: 1, createdAt: 1 })
+      .limit(limit)
+      .populate('planId')
+      .lean();
+    return docs.map(normalizePaymentDoc);
   },
 
   async recordClientFailureNote({ razorpayOrderId, userId, note }) {

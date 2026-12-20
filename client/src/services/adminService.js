@@ -134,4 +134,38 @@ export const adminService = {
     );
     return data;
   },
+
+  async listEnquiries({
+    status = 'all',
+    notificationStatus = 'all',
+    search = '',
+    page = 1,
+    limit = 10,
+  } = {}) {
+    const { data } = await api.get('/admin/enquiries', {
+      params: cleanQueryParams({
+        status,
+        notificationStatus,
+        search,
+        page,
+        limit,
+      }),
+    });
+    return data;
+  },
+
+  async getEnquiryById(enquiryId) {
+    const { data } = await api.get(
+      `/admin/enquiries/${encodeURIComponent(enquiryId)}`
+    );
+    return data;
+  },
+
+  async updateEnquiry(enquiryId, payload) {
+    const { data } = await api.patch(
+      `/admin/enquiries/${encodeURIComponent(enquiryId)}`,
+      payload
+    );
+    return data;
+  },
 };

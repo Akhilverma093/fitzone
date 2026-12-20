@@ -9,10 +9,12 @@ import {
 } from '../middlewares/validateMiddleware.js';
 import {
   adminCreatePlanSchema,
+  adminEnquiriesQuerySchema,
   adminGrantMembershipSchema,
   adminIdParamSchema,
   adminMembershipsQuerySchema,
   adminPaymentsQuerySchema,
+  adminUpdateEnquirySchema,
   adminUpdateMembershipSchema,
   adminUpdatePlanSchema,
   adminUpdateUserSchema,
@@ -83,6 +85,23 @@ router.delete(
   '/plans/:id',
   validateParams(adminIdParamSchema),
   adminController.deletePlan
+);
+
+router.get(
+  '/enquiries',
+  validateQuery(adminEnquiriesQuerySchema),
+  adminController.listEnquiries
+);
+router.get(
+  '/enquiries/:id',
+  validateParams(adminIdParamSchema),
+  adminController.getEnquiryById
+);
+router.patch(
+  '/enquiries/:id',
+  validateParams(adminIdParamSchema),
+  validateBody(adminUpdateEnquirySchema),
+  adminController.updateEnquiry
 );
 
 export default router;
